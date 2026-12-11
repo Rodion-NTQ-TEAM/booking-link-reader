@@ -2,6 +2,22 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readLink} = require('./reader');
 const parse = query => readLink('https://hotel.example/?'+query,'2026-12-12');
+test('checkout still calculated when guest data needs correction',()=>{
+  const result = parse('date=2028-02-28&nights=2&adults=invalid');
+  assert.equal(result.departure, '2028-03-01');
+  assert.equal(result.errors.length, 1);
+});
+for (const query of ['date=2027-02-29&nights=1','date=2028-02-29&nights=0',
+  'date=2028-02-29&nights=2&nights=3','date=2028-02-29&nights=1&arrival-date-offset=%2B3']) {
+  test('no misleading departure '+query,()=>assert.equal(parse(query).departure,undefined));
+}
+test('an invalid guest count does not also trigger an age mismatch',()=>{
+  assert.deepEqual(parse('children=abc&children-age=3').warnings,[]);
+});
+test('offset hint preserves the number of days',()=>{
+  assert.match(parse('arrival-date-offset=+12').warnings[0],/%2B12/);
+  assert.ok(parse('arrival-date-offset=never').warnings.length);
+});
 for (const query of ['date=2026-02-29','date=2027-04-31','date=2027-13-01','date=2027-00-05',
   'date=12.12.2026','nights=0','nights=-2','nights=1.5','adults=0','adults=-1','children=-1',
   'children=1.2','children-age=3,,5','children-age=-1','q=%xx','q=%C3','nights=9007199254740993']) {

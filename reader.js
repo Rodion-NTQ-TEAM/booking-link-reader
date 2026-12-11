@@ -7,7 +7,7 @@ const fields = new Map([
 ]);
 
 const examples = [
-  ['Семейный заезд','date=2027-02-13&nights=3&adults=2&children=2&children-age=4,9&room-type=120&special-offer=42'],
+  ['Семейный заезд','date='+(new Date().getFullYear()+1)+'-02-13&nights=3&adults=2&children=2&children-age=4,9&room-type=120&special-offer=42'],
   ['Промоакция','be-offer=42&arrival-date-offset=%2B2&nights=3&promo-code-plain=WEEKEND&utm_source=email'],
   ['Потерянный плюс','be-offer=42&arrival-date-offset=+2'],
   ['Два тарифа','be-offer=42&special-offer=81']
@@ -26,6 +26,7 @@ function readLink(input, today = localDate()) {
   if (!/^https?:\/\//i.test(input.trim()) || /[\r\n\t]/.test(input.trim()))
     throw Error('Введите одну ссылку с протоколом http:// или https://.');
   const rows = [], warnings = [], errors = [], values = new Map();
+  let validDate = false;
   try { decodeURIComponent(url.search); }
   catch { errors.push('Повреждённая кодировка. Скопируйте исходную ссылку заново, часть текста могла потеряться.'); }
   for (const [key,value] of url.searchParams) {
@@ -56,10 +57,15 @@ function readLink(input, today = localDate()) {
       const date = new Date(value+'T00:00:00Z');
       if (!/^\d{4}-\d\d-\d\d$/.test(value) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==value)
         errors.push('Дата заезда некорректна. Проверьте календарь и формат ГГГГ-ММ-ДД.');
-      else if (value < today) warnings.push('Дата заезда уже прошла по календарю устройства. Обновите дату перед отправкой.');
+      else {
+        validDate = true;
+        if (value < today) warnings.push('Дата заезда уже прошла по календарю устройства. Обновите дату перед отправкой.');
+      }
     }
-    if (key === 'arrival-date-offset' && /^ \d+$/.test(value))
-      warnings.push('Перед числом получился пробел. Для положительного смещения используйте %2B вместо пробела или знака +.');
+    if (key === 'arrival-date-offset' && !/^[+-]?\d+$/.test(value)) {
+      if (/^ \d+$/.test(value)) warnings.push('Перед числом получился пробел. Используйте arrival-date-offset=%2B'+value.trim()+'.');
+      else warnings.push('Проверьте смещение заезда. Для заезда через два дня используйте arrival-date-offset=%2B2.');
+    }
   }
   for (const [label,distinct] of values)
     if (distinct.size > 1) warnings.push('Разные значения для поля «' + label + '». Оставьте одно значение.' +
@@ -69,13 +75,13 @@ function readLink(input, today = localDate()) {
     const group = values.get(fields.get(key));
     return group?.size === 1 ? [...group][0] : undefined;
   }
-  if (single('children') && single('children-age') && Number(single('children')) !== single('children-age').split(',').length)
+  if (/^\d+$/.test(single('children')) && /^\d+(,\d+)*$/.test(single('children-age')) && Number(single('children')) !== single('children-age').split(',').length)
     warnings.push('Количество детей и возрастов различается. Укажите по одному возрасту для каждого ребёнка.');
   const date = single('date'), nights = single('nights');
   const mixed = values.has('Дата заезда') && (values.has('Сдвиг заезда, дней') || values.has('День недели заезда'));
   if (mixed) warnings.push('Есть дата и смещение. Уточните дату заезда в модуле отеля.');
   let departure;
-  if (date && nights && !errors.length && !mixed) {
+  if (date && validDate && /^\d+$/.test(nights) && Number.isSafeInteger(Number(nights)) && Number(nights)>0 && !mixed) {
     const end = new Date(Date.parse(date+'T00:00:00Z') + Number(nights)*86400000);
     if (Number.isFinite(end.getTime()) && end.getUTCFullYear() <= 9999) departure = end.toISOString().slice(0,10);
     else errors.push('Проверьте длительность поездки. Дата выезда за пределами календаря.');

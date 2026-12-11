@@ -13,7 +13,10 @@ function add(parent, tag, text, cls = '') {
 function historyList() {
   el('history').replaceChildren();
   recent.forEach((url,i) => {
-    add(el('history'),'button',(i+1)+' · '+new URL(url).hostname).onclick = () => load(url);
+    const report = readLink(url);
+    const details = report.rows.filter(r => ['date','nights','be-offer','special-offer'].includes(r.key))
+      .map(r => r.label + ' ' + r.value).join(' · ');
+    add(el('history'),'button',[i+1, new URL(url).hostname, details].filter(Boolean).join(' · ')).onclick = () => load(url);
   });
 }
 function persist() {
@@ -35,12 +38,22 @@ el('clear').onclick = () => { recent = []; persist(); };
 function show(report, save) {
   el('report').hidden = false;
   el('address').textContent = report.address;
-  el('summary').textContent = 'Параметров: '+report.rows.length+'   ·   Ошибок: '+report.errors.length+'   ·   Предупреждений: '+report.warnings.length;
+  const summary = el('summary');
+  summary.replaceChildren();
+  add(summary,'span','Параметров: '+report.rows.length);
+  if (report.errors.length) add(summary,'span','Ошибок: '+report.errors.length,'error');
+  if (report.warnings.length) add(summary,'span','Предупреждений: '+report.warnings.length,'warning');
   for (const id of ['stay','issues','params']) el(id).replaceChildren();
   for (const message of report.errors) add(el('issues'),'p','Ошибка · '+message,'error');
   for (const message of report.warnings) add(el('issues'),'p','Проверить · '+message,'warning');
-  if (!el('issues').childElementCount)
-    add(el('issues'),'p',report.rows.length ? 'В проверенных полях ошибок формата не найдено.' : 'В адресе нет параметров запроса.', 'ok');
+  const unknown = report.rows.filter(r=>r.unknown);
+  if (unknown.length) add(el('issues'),'p','Неизвестных параметров: '+unknown.length+'. Их значения показаны ниже без проверки.','info');
+  const hasBooking = report.rows.some(r=>!r.unknown && !r.key.startsWith('utm_'));
+  if (!hasBooking) add(el('issues'),'p',report.rows.length ? 'Условия проживания в запросе не распознаны.' : 'В адресе нет параметров запроса.','info');
+  if (!el('issues').childElementCount) {
+    add(el('issues'),'p','Ошибок формата не найдено','ok');
+    add(el('issues'),'p','Проверьте цену, доступность и применение скидки в модуле отеля.','hint');
+  }
   function row(parent,label,value) {
     const group = add(el(parent),'div','');
     add(group,'dt',label);
@@ -50,16 +63,21 @@ function show(report, save) {
   for (const {key,label,value,unknown} of report.rows) {
     const hidden = masked && key === 'promo-code-plain';
     const display = hidden ? '••••••' : value;
-    if (!unknown && !key.startsWith('utm_')) row('stay',label,display);
+    if (!unknown && !key.startsWith('utm_')) {
+      row('stay',label,display);
+      if (key === 'date' && report.departure && !el('departure')) row('stay','Расчётный выезд',report.departure).id = 'departure';
+    }
     const group = row('params',label,display);
     add(group.firstChild,'code',key || '(без имени)',unknown ? 'unknown' : '');
-    if (!hidden) add(group,'button','Копировать').onclick = async () => {
+    if (hidden) continue;
+    const copy = add(group,'button','Копировать');
+    copy.setAttribute('aria-label','Копировать значение '+key);
+    copy.onclick = async () => {
       try { await navigator.clipboard.writeText(value); el('notice').textContent = 'Значение скопировано'; }
       catch { el('notice').textContent = 'Выделите значение и скопируйте вручную.'; }
     };
   }
-  if (report.departure) row('stay','Выезд по расчёту',report.departure);
-  if (!el('stay').childElementCount) add(el('stay'),'p','Условия проживания в запросе не распознаны.');
+  if (!el('stay').childElementCount) add(el('stay'),'div','Нет данных');
   if (save && el('remember').checked) {
     recent = [original, ...recent.filter(item=>item!==original)].slice(0,10);
     persist();
@@ -69,6 +87,8 @@ function render(save=false) {
   el('notice').textContent = '';
   el('report').hidden = true;
   el('mask').hidden = true;
+  for (const button of el('samples').querySelectorAll('button'))
+    button.setAttribute('aria-pressed',String(button.dataset.url === original));
   if (!original) return;
   try {
     const result = readLink(original);
@@ -77,29 +97,47 @@ function render(save=false) {
   } catch (error) { el('notice').textContent = error.message; }
 }
 function load(url) {
-  masked = false;
-  el('mask').textContent = 'Скрыть промокод';
-  input.readOnly = false;
-  input.value = url;
   original = url.trim();
-  render();
+  try { masked = masked && new URL(original).searchParams.has('promo-code-plain'); }
+  catch { masked = false; }
+  updateMask();
 }
-el('mask').onclick = () => {
-  masked = !masked;
+function updateMask() {
   input.readOnly = masked;
   input.value = masked ? 'Адрес скрыт для показа отчёта' : original;
   el('mask').textContent = masked ? 'Показать промокод' : 'Скрыть промокод';
   render();
+}
+el('mask').onclick = () => {
+  masked = !masked;
+  updateMask();
 };
+el('reset').onclick = () => { load(''); input.focus(); };
 input.oninput = () => { original = input.value.trim(); render(); };
-document.querySelector('form').onsubmit = event => {event.preventDefault();render(true);};
+document.querySelector('form').onsubmit = event => {
+  event.preventDefault();
+  render(true);
+  if (!original) el('notice').textContent = 'Вставьте ссылку или выберите пример.';
+  if (el('report').hidden) input.focus();
+  else el('report').focus();
+};
 el('paste').onclick = async () => {
   try { load(await navigator.clipboard.readText()); }
   catch { input.focus(); el('notice').textContent = 'Буфер недоступен. Вставьте адрес вручную.'; }
 };
-el('theme').onclick = () => {
-  const dark = document.documentElement.classList.toggle('dark');
+function setTheme(dark) {
+  document.documentElement.classList.toggle('dark',dark);
   el('theme').textContent = dark ? 'Светлая тема' : 'Тёмная тема';
+}
+try { setTheme(localStorage.getItem('reader-theme') === 'dark'); } catch {}
+el('theme').onclick = () => {
+  const dark = !document.documentElement.classList.contains('dark');
+  setTheme(dark);
+  try { localStorage.setItem('reader-theme',dark ? 'dark' : 'light'); } catch {}
 };
-for (const example of examples) add(el('samples'),'button',example.label).onclick = () => load(example.url);
+for (const example of examples) {
+  const button = add(el('samples'),'button',example.label);
+  button.dataset.url = example.url;
+  button.onclick = () => load(example.url);
+}
 load(examples[0].url);

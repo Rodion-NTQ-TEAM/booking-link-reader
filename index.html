@@ -5,22 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Booking Link Reader · Проверка ссылки</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=011">
 </head>
 <body>
 <main>
-<header><strong>Booking Link Reader</strong><button id="theme">Тёмная тема</button></header>
+<header><strong><span class="mark" aria-hidden="true"></span>Booking Link Reader</strong><button id="theme">Тёмная тема</button></header>
 <h1>Проверка ссылки бронирования</h1>
 <form autocomplete="off">
 <label for="url">Адрес из письма или с сайта отеля</label>
-<textarea id="url" rows="3" spellcheck="false" placeholder="https://hotel.example/booking/?nights=3"></textarea>
-<div class="bar"><button class="primary">Проверить</button><button type="button" id="paste">Вставить</button><button type="button" id="mask">Скрыть промокод</button></div>
+<textarea id="url" rows="2" spellcheck="false" placeholder="https://hotel.example/booking/?nights=3"></textarea>
+<div class="bar"><button class="primary">Проверить</button><button type="button" id="paste">Вставить</button><button type="button" id="reset">Очистить</button><button type="button" id="mask">Скрыть промокод</button></div>
 </form>
 <div id="samples" class="bar">Примеры</div>
 <p role="status" id="notice"></p>
-<div id="report">
+<div id="report" tabindex="-1" aria-labelledby="address">
+<div class="result-head">
 <h2 id="address"></h2>
 <p id="summary"></p>
+</div>
 <div class="grid">
 <section><h2>Условия проживания</h2><dl id="stay"></dl></section>
 <section><h2>Диагностика</h2><div id="issues"></div></section>
@@ -32,5 +34,5 @@
 <div id="history"></div><button id="clear">Очистить историю</button></details>
 <footer>Разбор выполняется в браузере. Цены, доступность и применение промокода проверяйте в модуле отеля.
 <a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a></footer>
-</main><script src="reader.js"></script><script src="ui.js"></script>
+</main><script src="reader.js?v=011"></script><script src="ui.js?v=011"></script>
 </body></html>
