@@ -13,25 +13,80 @@ const examples = [
   ['Два тарифа','be-offer=42&special-offer=81']
 ].map(([label, query]) => ({label,url:'https://hotel.example/booking/?'+query}));
 
-function readLink(input) {
+function localDate() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+
+function readLink(input, today = localDate()) {
   let url;
   try { url = new URL(input.trim()); } catch { throw Error('Введите полный адрес, начиная с https:// или http://.'); }
   if (!['https:','http:'].includes(url.protocol) || url.username || url.password)
     throw Error('Нужна HTTP(S)-ссылка без логина и пароля в адресе.');
-  const rows = [], warnings = [], values = new Map();
+  if (!/^https?:\/\//i.test(input.trim()) || /[\r\n\t]/.test(input.trim()))
+    throw Error('Введите одну ссылку с протоколом http:// или https://.');
+  const rows = [], warnings = [], errors = [], values = new Map();
+  try { decodeURIComponent(url.search); }
+  catch { errors.push('Повреждённая кодировка. Скопируйте исходную ссылку заново, часть текста могла потеряться.'); }
   for (const [key,value] of url.searchParams) {
-    const label = fields.get(key);
-    rows.push({key,value,label:label ?? (key.startsWith('utm_') ? 'Метка кампании' : 'Другой параметр')});
-    if (!label) continue;
+    const label = fields.get(key) ?? (key === 'tl-room' ? 'Категория номера' : null);
+    const unknown = !label && !key.startsWith('utm_');
+    const row = {key,value,label:label ?? (unknown ? 'Неизвестный параметр' : 'Метка кампании'),unknown};
+    rows.push(row);
+    if (!label) {
+      if (unknown && key.length <= 24) {
+        const suggestion = [...fields.keys()].find(name => oneEdit(key.toLowerCase(),name));
+        if (suggestion) warnings.push('Возможно, опечатка в «'+key+'». Проверьте имя «'+suggestion+'» в исходной ссылке.');
+      }
+      continue;
+    }
+    if (key === 'tl-room') warnings.push('tl-room встречается у Ranovsky Park. Проверьте выбор категории в модуле отеля.');
     if (!values.has(label)) values.set(label,new Set());
     values.get(label).add(value);
-    if (value === '') warnings.push('Пустое значение: ' + key);
+    if (value.trim() === '') {
+      warnings.push('Пустое значение: ' + key + '. Заполните поле или уберите параметр.');
+      continue;
+    }
+    if (['nights','adults','children'].includes(key) && (!/^\d+$/.test(value) ||
+        !Number.isSafeInteger(Number(value)) || (key !== 'children' && Number(value) === 0)))
+      errors.push(key + ': укажите целое число от ' + (key === 'children' ? '0' : '1') + '. Сейчас количество нельзя использовать в расчёте.');
+    if (key === 'children-age' && !/^\d+(,\d+)*$/.test(value))
+      errors.push('Возраст детей укажите целыми числами через запятую, например 4,9.');
+    if (key === 'date') {
+      const date = new Date(value+'T00:00:00Z');
+      if (!/^\d{4}-\d\d-\d\d$/.test(value) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==value)
+        errors.push('Дата заезда некорректна. Проверьте календарь и формат ГГГГ-ММ-ДД.');
+      else if (value < today) warnings.push('Дата заезда уже прошла по календарю устройства. Обновите дату перед отправкой.');
+    }
     if (key === 'arrival-date-offset' && /^ \d+$/.test(value))
       warnings.push('Перед числом получился пробел. Для положительного смещения используйте %2B вместо пробела или знака +.');
   }
   for (const [label,distinct] of values)
-    if (distinct.size > 1) warnings.push('Разные значения для поля «' + label + '»: ' + [...distinct].join(', '));
+    if (distinct.size > 1) warnings.push('Разные значения для поля «' + label + '». Оставьте одно значение.' +
+      (label === 'Промокод' ? '' : ' Получены ' + [...distinct].join(', ')));
   if (url.hash) warnings.push('Часть адреса после # отделена от параметров запроса.');
-  return {address:url.origin+url.pathname, rows, warnings};
+  function single(key) {
+    const group = values.get(fields.get(key));
+    return group?.size === 1 ? [...group][0] : undefined;
+  }
+  if (single('children') && single('children-age') && Number(single('children')) !== single('children-age').split(',').length)
+    warnings.push('Количество детей и возрастов различается. Укажите по одному возрасту для каждого ребёнка.');
+  const date = single('date'), nights = single('nights');
+  const mixed = values.has('Дата заезда') && (values.has('Сдвиг заезда, дней') || values.has('День недели заезда'));
+  if (mixed) warnings.push('Есть дата и смещение. Уточните дату заезда в модуле отеля.');
+  let departure;
+  if (date && nights && !errors.length && !mixed) {
+    const end = new Date(Date.parse(date+'T00:00:00Z') + Number(nights)*86400000);
+    if (Number.isFinite(end.getTime()) && end.getUTCFullYear() <= 9999) departure = end.toISOString().slice(0,10);
+    else errors.push('Проверьте длительность поездки. Дата выезда за пределами календаря.');
+  }
+  return {address:url.origin+url.pathname, rows, warnings, errors, departure};
+}
+
+function oneEdit(a,b) {
+  if (Math.abs(a.length-b.length)>1) return false;
+  let i=0;
+  while (i<a.length && a[i]===b[i]) i++;
+  return a.slice(i+Number(a.length>=b.length)) === b.slice(i+Number(b.length>=a.length));
 }
 if (typeof module !== 'undefined') module.exports = {readLink, examples};

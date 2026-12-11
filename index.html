@@ -1,11 +1,36 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Разбор ссылки бронирования</title><link rel="stylesheet" href="style.css">
-<main><header><h1>Разбор ссылки<br>бронирования</h1><p>Посмотрите, какие условия передаёт ссылка в модуль TravelLine.</p></header>
-<form><label for="url">Ссылка из письма или с сайта отеля</label><textarea id="url" rows="3" spellcheck="false" required></textarea>
-<button type="submit">Разобрать ссылку</button></form>
-<div class="samples" aria-label="Учебные примеры"><span>Примеры</span></div>
-<section aria-live="polite"><h2 id="address"></h2><p id="message"></p><ul id="warnings"></ul><dl></dl></section>
-<footer>Адрес обрабатывается в браузере. Наличие номеров и условия тарифа проверяются в модуле отеля.
-<a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/">Справка TravelLine</a></footer>
-</main><script src="reader.js"></script><script src="ui.js"></script></html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Booking Link Reader · Проверка ссылки</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header><strong>Booking Link Reader</strong><button id="theme">Тёмная тема</button></header>
+<h1>Проверка ссылки бронирования</h1>
+<form autocomplete="off">
+<label for="url">Адрес из письма или с сайта отеля</label>
+<textarea id="url" rows="3" spellcheck="false" placeholder="https://hotel.example/booking/?nights=3"></textarea>
+<div class="bar"><button class="primary">Проверить</button><button type="button" id="paste">Вставить</button><button type="button" id="mask">Скрыть промокод</button></div>
+</form>
+<div id="samples" class="bar">Примеры</div>
+<p role="status" id="notice"></p>
+<div id="report">
+<h2 id="address"></h2>
+<p id="summary"></p>
+<div class="grid">
+<section><h2>Условия проживания</h2><dl id="stay"></dl></section>
+<section><h2>Диагностика</h2><div id="issues"></div></section>
+</div>
+<section><h2>Параметры ссылки</h2><dl id="params"></dl></section>
+</div>
+<details><summary>История на этом устройстве</summary>
+<label><input type="checkbox" id="remember"> Сохранять последние 10 проверенных адресов целиком, включая промокоды</label>
+<div id="history"></div><button id="clear">Очистить историю</button></details>
+<footer>Разбор выполняется в браузере. Цены, доступность и применение промокода проверяйте в модуле отеля.
+<a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a></footer>
+</main><script src="reader.js"></script><script src="ui.js"></script>
+</body></html>
