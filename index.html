@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Разбор ссылки бронирования</title><link rel="stylesheet" href="style.css">
+<main><header><h1>Разбор ссылки<br>бронирования</h1><p>Посмотрите, какие условия передаёт ссылка в модуль TravelLine.</p></header>
+<form><label for="url">Ссылка из письма или с сайта отеля</label><textarea id="url" rows="3" spellcheck="false" required></textarea>
+<button type="submit">Разобрать ссылку</button></form>
+<div class="samples" aria-label="Учебные примеры"><span>Примеры</span></div>
+<section aria-live="polite"><h2 id="address"></h2><p id="message"></p><ul id="warnings"></ul><dl></dl></section>
+<footer>Адрес обрабатывается в браузере. Наличие номеров и условия тарифа проверяются в модуле отеля.
+<a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/">Справка TravelLine</a></footer>
+</main><script src="reader.js"></script><script src="ui.js"></script></html>
