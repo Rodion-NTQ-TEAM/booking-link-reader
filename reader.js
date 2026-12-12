@@ -18,6 +18,10 @@ function localDate() {
   return new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,10);
 }
 
+function isPromo(key) {
+  return key.trim().toLowerCase() === 'promo-code-plain';
+}
+
 function readLink(input, today = localDate()) {
   let url;
   try { url = new URL(input.trim()); } catch { throw Error('Введите полный адрес, начиная с https:// или http://.'); }
@@ -26,10 +30,20 @@ function readLink(input, today = localDate()) {
   if (!/^https?:\/\//i.test(input.trim()) || /[\r\n\t]/.test(input.trim()))
     throw Error('Введите одну ссылку с протоколом http:// или https://.');
   const rows = [], warnings = [], errors = [], values = new Map();
+  const seen = new Map(), repeated = new Set();
   let validDate = false;
   try { decodeURIComponent(url.search); }
   catch { errors.push('Повреждённая кодировка. Скопируйте исходную ссылку заново, часть текста могла потеряться.'); }
   for (const [key,value] of url.searchParams) {
+    if (rows.length >= 250) throw Error('Слишком много параметров. Допустимо до 250 полей.');
+    if (seen.has(key) && !repeated.has(key)) {
+      repeated.add(key);
+      if (seen.get(key) === value || !fields.has(key))
+        warnings.push('Параметр «'+key+'» повторяется. Проверьте, нужен ли повтор.');
+    }
+    seen.set(key,value);
+    if (key.startsWith('utm_') && !value.trim())
+      warnings.push('Заполните метку '+key+' или удалите её из ссылки.');
     const label = fields.get(key) ?? (key === 'tl-room' ? 'Категория номера' : null);
     const unknown = !label && !key.startsWith('utm_');
     const row = {key,value,label:label ?? (unknown ? 'Неизвестный параметр' : 'Метка кампании'),unknown};
@@ -53,6 +67,8 @@ function readLink(input, today = localDate()) {
       errors.push(key + ': укажите целое число от ' + (key === 'children' ? '0' : '1') + '. Сейчас количество нельзя использовать в расчёте.');
     if (key === 'children-age' && !/^\d+(,\d+)*$/.test(value))
       errors.push('Возраст детей укажите целыми числами через запятую, например 4,9.');
+    if (key === 'arrival-day-of-week')
+      warnings.push('Сверьте день недели заезда в модуле отеля. Формат arrival-day-of-week не проверен.');
     if (key === 'date') {
       const date = new Date(value+'T00:00:00Z');
       if (!/^\d{4}-\d\d-\d\d$/.test(value) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==value)
@@ -77,6 +93,10 @@ function readLink(input, today = localDate()) {
   }
   if (/^\d+$/.test(single('children')) && /^\d+(,\d+)*$/.test(single('children-age')) && Number(single('children')) !== single('children-age').split(',').length)
     warnings.push('Количество детей и возрастов различается. Укажите по одному возрасту для каждого ребёнка.');
+  if (/^\d+$/.test(single('children')) && Number(single('children')) > 0 && !seen.has('children-age'))
+    warnings.push('Уточните возраст каждого ребёнка. Для двух детей пример записи — children-age=4,9.');
+  if (single('children-age')?.trim() && !seen.has('children'))
+    warnings.push('Укажите количество детей в children и сверьте его со списком возрастов.');
   const date = single('date'), nights = single('nights');
   const mixed = values.has('Дата заезда') && (values.has('Сдвиг заезда, дней') || values.has('День недели заезда'));
   if (mixed) warnings.push('Есть дата и смещение. Уточните дату заезда в модуле отеля.');
@@ -95,4 +115,4 @@ function oneEdit(a,b) {
   while (i<a.length && a[i]===b[i]) i++;
   return a.slice(i+Number(a.length>=b.length)) === b.slice(i+Number(b.length>=a.length));
 }
-if (typeof module !== 'undefined') module.exports = {readLink, examples};
+if (typeof module !== 'undefined') module.exports = {readLink, examples, isPromo};

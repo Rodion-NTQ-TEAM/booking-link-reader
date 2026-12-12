@@ -2,6 +2,20 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readLink} = require('./reader');
 const parse = query => readLink('https://hotel.example/?'+query,'2026-12-12');
+for (const query of ['children=2','children-age=4,9','arrival-day-of-week=abc',
+  'utm_source=%20','nights=2&nights=2','utm_medium=a&utm_medium=b']) {
+  test('review incomplete or repeated '+query,()=>assert.ok(parse(query).warnings.length));
+}
+test('no ages needed for zero children',()=>assert.deepEqual(parse('children=0').warnings,[]));
+test('mask mixed case and encoded promo names without accepting misspellings',()=>{
+  const {isPromo}=require('./reader');
+  const [row]=parse('%20PROMO-code-PLAIN%20=secret').rows;
+  assert.ok(row.unknown && isPromo(row.key));
+});
+test('bound work on oversized reports',()=>{
+  assert.equal(parse('a=1&'.repeat(250)).rows.length,250);
+  assert.throws(()=>parse('a=1&'.repeat(10000)),/250/);
+});
 test('checkout still calculated when guest data needs correction',()=>{
   const result = parse('date=2028-02-28&nights=2&adults=invalid');
   assert.equal(result.departure, '2028-03-01');

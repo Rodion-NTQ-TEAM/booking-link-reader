@@ -61,7 +61,7 @@ function show(report, save) {
     return group;
   }
   for (const {key,label,value,unknown} of report.rows) {
-    const hidden = masked && key === 'promo-code-plain';
+    const hidden = masked && isPromo(key);
     const display = hidden ? '••••••' : value;
     if (!unknown && !key.startsWith('utm_')) {
       row('stay',label,display);
@@ -92,13 +92,13 @@ function render(save=false) {
   if (!original) return;
   try {
     const result = readLink(original);
-    el('mask').hidden = !result.rows.some(r=>r.key==='promo-code-plain');
+    el('mask').hidden = !result.rows.some(r=>isPromo(r.key));
     show(result,save);
   } catch (error) { el('notice').textContent = error.message; }
 }
 function load(url) {
   original = url.trim();
-  try { masked = masked && new URL(original).searchParams.has('promo-code-plain'); }
+  try { masked = masked && [...new URL(original).searchParams.keys()].some(isPromo); }
   catch { masked = false; }
   updateMask();
 }
