@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "test": "node --test test.js checks.test.js",
-    "browser": "node browser.cjs"
+    "browser": "node browser.cjs",
+    "stress": "node stress.cjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",

@@ -3,6 +3,18 @@ const assert = require('node:assert/strict');
 const {readLink,compareLinks} = require('./reader');
 const parse = query => readLink('https://hotel.example/?'+query,'2026-12-12');
 const diff = (a,b) => compareLinks(parse(a),parse(b));
+test('bound URL size independently of field count',()=>{
+  const prefix='https://hotel.example/?x=';
+  const url=prefix.padEnd(65536,'a');
+  assert.equal(readLink(url).rows.length,1);
+  assert.throws(()=>readLink(url+'a'),/65 536/);
+  assert.throws(()=>readLink(prefix+'а'.repeat(2000000)),/65 536/);
+});
+test('reject incomplete addresses and non-text history entries',()=>{
+  assert.equal(parse('q=a\\b').rows[0].value,'a\\b');
+  for (const value of [null,{},[],123,'https:///hotel.example','https://hotel.example\\booking'])
+    assert.throws(()=>readLink(value));
+});
 test('flag lost and blank booking values only',()=>{
   const result=diff('be-offer=SECRET&promo-code-plain=CODE&utm_medium=M&x=1','be-offer=%20');
   assert.deepEqual(result.priority,['В новой ссылке нет значений для полей «Тариф», «Промокод».']);

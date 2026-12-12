@@ -49,13 +49,17 @@ async function accessibility(page) {
  assert.equal(await page.locator('#history button').count(),0);
  await page.check('#remember');
  await page.click('#single .primary');
+ assert.equal(await page.locator('#history button').count(),0);
+ assert.doesNotMatch(await page.evaluate(()=>localStorage.getItem('reader-history')),/PRIVATE/);
+ await page.click('#mask');
+ await page.fill('#url','https://hotel.example/?adults=2');
+ await page.click('#single .primary');
  assert.equal(await page.locator('#history button').count(),1);
  await page.locator('#history button').click();
  assert.ok(!(await page.innerText('body')).includes('PRIVATE'));
  assert.ok(!(await page.inputValue('#url')).includes('PRIVATE'));
  await page.click('#clear');
  await page.uncheck('#remember');
- await page.click('#mask');
  await page.fill('#url','https://hotel.example/?utm_source=email');
  assert.equal(await page.locator('.ok').count(),0);
  await page.click('#reset');
@@ -63,7 +67,7 @@ async function accessibility(page) {
  assert.ok(await page.locator('#report').isHidden());
  await page.fill('#url','https://hotel.example/?q='+'Я'.repeat(5000));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- await page.fill('#url','https://hotel.example/?'+'nights=2&'.repeat(10000));
+ await page.fill('#url','https://hotel.example/?'+'x=2&'.repeat(10000));
  assert.match(await page.innerText('#notice'),/250/);
  await page.fill('#url','https://hotel.example/?'+'adults=2&'.repeat(250));
  assert.equal(await page.locator('#params div').count(),250);
@@ -106,6 +110,8 @@ async function accessibility(page) {
  await page.fill('#after','https://hotel.example/?q='+'Я'.repeat(5000));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.click('#pairReset');
+ assert.equal(await page.locator('#differences').textContent(),'');
+ assert.equal(await page.inputValue('#pairBrief'),'');
  await page.click('#singleMode');
  assert.equal(await page.inputValue('#url'),'invalid');
  assert.deepEqual(errors,[]);

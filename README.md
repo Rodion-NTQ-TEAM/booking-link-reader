@@ -49,7 +49,9 @@
 
 ## Запуск и проверка
 
-Откройте index.html или выполните **python -m http.server 8000 --bind 127.0.0.1** в папке проекта. Для буфера обмена используйте localhost или HTTPS. История по умолчанию выключена. При включении кнопка «Проверить» сохраняет до 10 полных адресов в localStorage, включая скрытые на экране промокоды. Отключение истории очищает список.
+Откройте index.html или выполните **python -m http.server 8000 --bind 127.0.0.1** в папке проекта. Для буфера обмена используйте localhost или HTTPS. История по умолчанию выключена. При включении кнопка «Проверить» сохраняет до 10 полных адресов в localStorage. Ссылки с параметром promo-code-plain в любом регистре больше не добавляются. В старых записях и других полях могут остаться личные данные. Для удаления сохранённых адресов отключите историю.
+
+Длина одной ссылки ограничена 65 536 единицами UTF-16. После установки тестовых зависимостей команда **npm run stress** выполняет 100 000 локальных разборов, 50 000 сравнений и браузерные проверки на синтетических данных. Она измеряет время обработки и отрисовки 500 различий, проверяет две вкладки, отключённое хранилище и запоздалый ответ буфера обмена. Результаты замеров зависят от компьютера.
 
 reader.js преобразует URL в список полей, ошибки и предупреждения. ui.js отвечает за экран и локальное состояние. Все данные обрабатываются в браузере. Для тестов на Node.js 22 выполните **node --test test.js checks.test.js**.
 
@@ -61,4 +63,4 @@ reader.js преобразует URL в список полей, ошибки и
 
 Inspect a hotel booking URL before sending a campaign. Paste a link or select a sample to see dates, guest counts, room and rate IDs, promo codes and tracking tags. The Russian-language interface flags conflicting values, malformed encoding, impossible dates and likely typos. Check prices and availability with the hotel. This is an independent browser tool.
 
-Open index.html locally. Clipboard access may require HTTPS or localhost. Optional history stores up to ten complete URLs on this device, including masked promo codes. Turning history off clears the list. The parser in reader.js is independent of the UI in ui.js. Run **node --test test.js checks.test.js** on Node 22 to verify parsing and 10,000 generated campaigns.
+Open index.html locally. Clipboard access may require HTTPS or localhost. Optional history stores up to ten complete URLs on this device. New links containing promo-code-plain are skipped. Older entries may still contain codes. Turning history off clears the list. Run **npm test** on Node 22 to verify parsing and 10,000 generated campaigns. With Chrome and **npm ci**, run **npm run stress** for the offline workload.

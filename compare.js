@@ -4,6 +4,7 @@ const pairNotice = el('pairNotice');
 const base = 'https://hotel.example/booking/?adults=2&nights=3';
 
 function mode(pair) {
+  pasteVersion++;
   el('single').hidden = pair;
   el('pair').hidden = !pair;
   el('singleMode').setAttribute('aria-pressed',String(!pair));
@@ -69,8 +70,6 @@ function drawChange(parent, change) {
 function drawDifferences(changes) {
   const filters = el('filters');
   const differences = el('differences');
-  filters.replaceChildren();
-  differences.replaceChildren();
   const groups = ['Адрес','Бронирование','Метки кампании','Другие параметры'];
   const sections = [];
   for (const group of groups) {
@@ -97,6 +96,8 @@ function renderPair(submit=false) {
   pairNotice.textContent = '';
   el('copyStatus').textContent = '';
   comparison.hidden = true;
+  for (const id of ['differences','filters','checks','priority','counts','outcome']) el(id).replaceChildren();
+  el('pairBrief').value = '';
   el('pairBrief').hidden = true;
   const reports = [];
   for (const [i,field] of sources.entries()) {
@@ -113,11 +114,9 @@ function renderPair(submit=false) {
   const {changes,title,brief,priority} = compareLinks(...reports);
   el('outcome').textContent = title;
   el('counts').textContent = 'Различий — '+changes.length;
-  el('priority').replaceChildren();
   for (const message of priority) add(el('priority'),'p',message,'warning');
   drawDifferences(changes);
   const checks = el('checks');
-  checks.replaceChildren();
   for (const [i,report] of reports.entries()) {
     const box = add(checks,'div','');
     add(box,'strong',i ? 'Новая ссылка' : 'Исходная ссылка');

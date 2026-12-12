@@ -3,6 +3,7 @@ const input = el('url');
 let masked = false;
 let original = '';
 let recent = [];
+let pasteVersion = 0;
 function add(parent, tag, text, cls = '') {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -15,35 +16,46 @@ function historyList() {
   recent.forEach((url,i) => {
     const report = readLink(url);
     const details = report.rows.filter(r => ['date','nights','be-offer','special-offer'].includes(r.key))
-      .map(r => r.label + ' ' + r.value).join(' · ');
-    add(el('history'),'button',[i+1, new URL(url).hostname, details].filter(Boolean).join(' · ')).onclick = () => load(url);
+      .slice(0,4).map(r => r.label + ' ' + r.value.slice(0,40)).join(' · ');
+    add(el('history'),'button',[i+1, new URL(url).hostname, details].filter(Boolean).join(' · ')).onclick = () => {
+      masked = report.rows.some(row=>isPromo(row.key));
+      load(url);
+    };
   });
 }
 function persist() {
   try {
-    localStorage.setItem('reader-history', JSON.stringify(el('remember').checked ? recent : null));
-  } catch { el('notice').textContent = 'Браузер запретил запись истории.'; }
+    if (el('remember').checked) localStorage.setItem('reader-history', JSON.stringify(recent));
+    else localStorage.removeItem('reader-history');
+    el('historyStatus').textContent = '';
+  } catch { el('historyStatus').textContent = 'Хранилище недоступно. Изменения истории не сохранены.'; }
   historyList();
 }
-try {
-  const saved = JSON.parse(localStorage.getItem('reader-history'));
-  if (Array.isArray(saved)) {
-    recent = saved.filter(url => {try {readLink(url);return true;} catch {return false;}}).slice(0,10);
-    el('remember').checked = true;
-    historyList();
-  }
-} catch {}
+function restoreHistory() {
+  recent = [];
+  el('remember').checked = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem('reader-history'));
+    if (Array.isArray(saved)) {
+      recent = saved.slice(0,10).filter(url => {try {readLink(url);return true;} catch {return false;}});
+      el('remember').checked = true;
+    }
+  } catch { el('historyStatus').textContent = 'Не удалось прочитать историю.'; }
+  historyList();
+}
+restoreHistory();
+window.addEventListener('storage',event=>{
+  if (event.key === 'reader-history' || event.key === null) restoreHistory();
+});
 el('remember').onchange = () => { if (!el('remember').checked) recent = []; persist(); };
 el('clear').onclick = () => { recent = []; persist(); };
 function show(report, save) {
   el('report').hidden = false;
   el('address').textContent = report.address;
   const summary = el('summary');
-  summary.replaceChildren();
   add(summary,'span','Параметров: '+report.rows.length);
   if (report.errors.length) add(summary,'span','Ошибок: '+report.errors.length,'error');
   if (report.warnings.length) add(summary,'span','Предупреждений: '+report.warnings.length,'warning');
-  for (const id of ['stay','issues','params']) el(id).replaceChildren();
   const level = report.errors.length ? 'error' : !report.hasBooking ? 'info' :
     report.warnings.length || report.unknown ? 'warning' : 'ok';
   add(el('issues'),'p',report.verdict,level+' verdict');
@@ -93,13 +105,21 @@ function show(report, save) {
   }
   if (!el('stay').childElementCount) row('stay','Условия проживания','Нет данных');
   if (save && el('remember').checked) {
+    if (report.rows.some(row=>isPromo(row.key))) {
+      el('notice').textContent = 'Ссылки с промокодом не добавляются в историю.';
+      return;
+    }
     recent = [original, ...recent.filter(item=>item!==original)].slice(0,10);
     persist();
   }
 }
 function render(save=false) {
+  pasteVersion++;
   el('notice').textContent = '';
   el('report').hidden = true;
+  for (const id of ['address','summary','stay','issues','params']) el(id).replaceChildren();
+  el('brief').value = '';
+  el('share').onclick = null;
   el('mask').hidden = true;
   for (const button of el('samples').querySelectorAll('button'))
     button.setAttribute('aria-pressed',String(button.dataset.url === original));
@@ -108,11 +128,14 @@ function render(save=false) {
     const result = readLink(original);
     el('mask').hidden = !result.rows.some(r=>isPromo(r.key));
     show(result,save);
-  } catch (error) { el('notice').textContent = error.message; }
+  } catch (error) {
+    if (masked) el('mask').hidden = false;
+    el('notice').textContent = error.message;
+  }
 }
 function load(url) {
   original = url.trim();
-  try { masked = masked && [...new URL(original).searchParams.keys()].some(isPromo); }
+  try { masked = masked && original.length <= MAX_LINK_LENGTH && [...new URL(original).searchParams.keys()].some(isPromo); }
   catch { masked = false; }
   updateMask();
 }
@@ -127,7 +150,10 @@ el('mask').onclick = () => {
   updateMask();
 };
 el('reset').onclick = () => { load(''); input.focus(); };
-input.oninput = () => { original = input.value.trim(); render(); };
+input.oninput = () => {
+  original = input.value.length > MAX_LINK_LENGTH ? input.value : input.value.trim();
+  render();
+};
 document.querySelector('form').onsubmit = event => {
   event.preventDefault();
   render(true);
@@ -136,8 +162,21 @@ document.querySelector('form').onsubmit = event => {
   else { el('report').focus(); el('report').scrollIntoView({block:'start'}); }
 };
 el('paste').onclick = async () => {
-  try { load(await navigator.clipboard.readText()); }
-  catch { input.focus(); el('notice').textContent = 'Буфер недоступен. Вставьте адрес вручную.'; }
+  const version = ++pasteVersion;
+  try {
+    const text = await navigator.clipboard.readText();
+    if (version !== pasteVersion || el('single').hidden) return;
+    if (text.length > MAX_LINK_LENGTH) {
+      load('');
+      el('notice').textContent = 'Ссылка слишком длинная. Допустимо до 65 536 символов.';
+      return;
+    }
+    load(text);
+  } catch {
+    if (version !== pasteVersion || el('single').hidden) return;
+    input.focus();
+    el('notice').textContent = 'Буфер недоступен. Вставьте адрес вручную.';
+  }
 };
 function setTheme(dark) {
   document.documentElement.classList.toggle('dark',dark);

@@ -22,12 +22,15 @@ function isPromo(key) {
   return key.trim().toLowerCase() === 'promo-code-plain';
 }
 
+const MAX_LINK_LENGTH = 65536;
 function readLink(input, today = localDate()) {
+  if (typeof input !== 'string') throw Error('Введите ссылку текстом.');
+  if (input.length > MAX_LINK_LENGTH) throw Error('Ссылка слишком длинная. Допустимо до 65 536 символов.');
   let url;
   try { url = new URL(input.trim()); } catch { throw Error('Введите полный адрес, начиная с https:// или http://.'); }
   if (!['https:','http:'].includes(url.protocol) || url.username || url.password)
     throw Error('Нужна HTTP(S)-ссылка без логина и пароля в адресе.');
-  if (!/^https?:\/\//i.test(input.trim()) || /[\r\n\t]/.test(input.trim()))
+  if (!/^https?:\/\/[^/\\]/i.test(input.trim()) || /[\r\n\t]/.test(input.trim()) || input.split(/[?#]/,1)[0].includes('\\'))
     throw Error('Введите одну ссылку с протоколом http:// или https://.');
   const rows = [], warnings = [], errors = [], values = new Map();
   const seen = new Map(), repeated = new Set();
