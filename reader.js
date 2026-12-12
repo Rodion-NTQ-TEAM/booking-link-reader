@@ -159,6 +159,15 @@ function compareLinks(before, after) {
       row.key.startsWith('utm_') ? 'Метки кампании' : 'Бронирование';
     compare(group,row.label,values[0],values[1],row.key);
   }
+  const priority = [];
+  if (after.errors.length) priority.push('Исправьте ошибки в новой ссылке перед отправкой.');
+  const present = report => new Set(report.rows.filter(r=>!r.unknown && r.value.trim()).map(r=>r.label));
+  const remaining = present(after);
+  const lost = [...present(before)].filter(label=>!remaining.has(label) && label !== 'Метка кампании');
+  if (lost.length === 1) priority.push('В новой ссылке не заполнено поле «'+lost[0]+'».');
+  if (lost.length > 1) priority.push('В новой ссылке нет значений для полей «'+lost.join('», «')+'».');
+  const departureChanged = before.departure && after.departure && before.departure !== after.departure;
+  if (departureChanged) priority.push('Изменилась расчётная дата выезда.');
   const title = !changes.length && (before.errors.length || after.errors.length) ? 'Различий не найдено, но есть ошибки' :
     !changes.length ? 'Адрес и параметры запроса совпадают' :
     changes.every(c=>c.group === 'Метки кампании') ? 'Отличаются только UTM-метки' :
@@ -166,10 +175,15 @@ function compareLinks(before, after) {
     changes.some(c=>c.group === 'Бронирование') ? 'Изменились параметры бронирования' :
     before.fragment !== after.fragment ? 'Изменился фрагмент после #' :
     'Есть различия в дополнительных параметрах';
-  const brief = ['Сравнение ссылок', title,
-    ...changes.map(c=>c.status+' · '+c.label),
+  const lines = new Map();
+  for (const change of changes) {
+    const line = change.status+' · '+change.label;
+    lines.set(line,(lines.get(line) || 0)+1);
+  }
+  const brief = ['Сравнение ссылок', title, ...priority,
+    ...Array.from(lines,([line,n])=>n===1 ? line : line+' × '+n),
     'Исходная — '+before.verdict, ...before.notes,
     'Новая — '+after.verdict, ...after.notes, before.hint].join('\n');
-  return {changes,title,brief};
+  return {changes,title,brief,priority};
 }
 if (typeof module !== 'undefined') module.exports = {readLink, examples, isPromo, compareLinks};

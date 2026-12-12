@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Booking Link Reader · Проверка ссылки</title>
-<link rel="stylesheet" href="style.css?v=020">
+<link rel="stylesheet" href="style.css?v=021">
 </head>
 <body>
 <main>
@@ -52,17 +52,20 @@
 <button type="button" id="pairReset">Очистить</button>
 <button type="button" id="hideSources" aria-expanded="true" aria-controls="sources">Скрыть ввод</button></div>
 </form>
-<div class="bar" id="pairExamples">Примеры <button id="lost">Пропал промокод</button><button id="tracking">Только UTM</button></div>
+<div class="bar" id="pairExamples">Примеры <button id="lost">Пропал промокод</button><button id="dates">Сдвинулся выезд</button><button id="tracking">Только UTM</button></div>
 <p id="pairNotice" role="status"></p>
 <section id="comparison" tabindex="-1" aria-labelledby="outcome" hidden>
 <div class="result-head"><h2 id="outcome"></h2><span id="counts"></span></div>
+<div id="priority"></div>
+<div class="bar" id="filters" role="group" aria-label="Какие различия показать"></div>
 <div id="differences"></div>
 <div id="checks"></div>
-<button id="copyPair">Скопировать сводку без адресов и значений</button>
+<button id="copyPair">Скопировать полную сводку без адресов и значений</button>
+<div role="status" id="copyStatus"></div>
 <textarea hidden readonly id="pairBrief" rows="6" aria-label="Сводка сравнения"></textarea>
 </section>
 </div>
 <footer>Разбор выполняется в браузере. Цены, доступность и применение промокода проверяйте в модуле отеля.
 <a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a></footer>
-</main><script src="reader.js?v=020"></script><script src="ui.js?v=020"></script><script src="compare.js?v=020"></script>
+</main><script src="reader.js?v=021"></script><script src="ui.js?v=021"></script><script src="compare.js?v=021"></script>
 </body></html>

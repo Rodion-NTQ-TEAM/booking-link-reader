@@ -3,6 +3,31 @@ const assert = require('node:assert/strict');
 const {readLink,compareLinks} = require('./reader');
 const parse = query => readLink('https://hotel.example/?'+query,'2026-12-12');
 const diff = (a,b) => compareLinks(parse(a),parse(b));
+test('flag lost and blank booking values only',()=>{
+  const result=diff('be-offer=SECRET&promo-code-plain=CODE&utm_medium=M&x=1','be-offer=%20');
+  assert.deepEqual(result.priority,['В новой ссылке нет значений для полей «Тариф», «Промокод».']);
+  assert.doesNotMatch(result.brief,/SECRET|CODE/);
+});
+test('a different valid alias is not a lost condition',()=>{
+  assert.deepEqual(diff('special-offer=4&be-room=1','be-offer=4&room-type=1').priority,[]);
+});
+test('the same departure does not trigger a date warning',()=>{
+  assert.deepEqual(diff('date=2028-02-28&nights=2','date=2028-02-29&nights=1').priority,[]);
+});
+test('changed departure is explained without copying dates',()=>{
+  const report=diff('date=2028-02-28&nights=2','date=2028-02-28&nights=3');
+  assert.match(report.brief,/дата выезда/);
+  assert.doesNotMatch(report.brief,/2028/);
+});
+test('new errors rank ahead of other warnings',()=>{
+  assert.match(diff('nights=2&adults=2','nights=-1').priority[0],/ошибки/);
+});
+test('long tracking lists are counted without exposing keys',()=>{
+  const report=diff('',Array.from({length:200},(_,i)=>'utm_SECRET'+i+'=value').join('&'));
+  assert.match(report.brief,/Метка кампании × 200/);
+  assert.doesNotMatch(report.brief,/SECRET|value/);
+  assert.ok(report.brief.length<500);
+});
 test('250 distinct fields per side and no overlap',()=>{
   const query = prefix => Array.from({length:250},(_,i)=>prefix+i+'=1').join('&');
   const {changes}=diff(query('x'),query('y'));

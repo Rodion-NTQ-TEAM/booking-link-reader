@@ -102,6 +102,11 @@ details label { display:block; margin-block:15px }
 #checks { margin:18px 0; color:var(--ink) }
 #checks div { border-radius:10px; padding:14px; background:var(--bg) }
 #checks p { margin:5px 0 0 }
+#priority p { border-radius:8px; margin:6px 0; padding:10px 12px; font-size:15px }
+#copyStatus:not(:empty) { margin-top:10px; font-size:14px; color:var(--accent) }
+#filters { margin-top:16px; gap:6px }
+#filters button { min-height:36px; border-radius:20px; padding:6px 12px; color:var(--muted) }
+#filters [aria-pressed=true] { border-color:var(--accent); background:var(--soft); color:var(--accent) }
 @media(max-width:700px) {
   #sources,#checks { grid-template-columns:minmax(0,1fr); gap:6px }
   .change { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
