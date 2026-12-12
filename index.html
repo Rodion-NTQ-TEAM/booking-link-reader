@@ -5,11 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Booking Link Reader · Проверка ссылки</title>
-<link rel="stylesheet" href="style.css?v=013">
+<link rel="stylesheet" href="style.css?v=020">
 </head>
 <body>
 <main>
 <header><strong><span class="mark" aria-hidden="true"></span>Booking Link Reader</strong><button id="theme">Тёмная тема</button></header>
+<div class="bar modes" role="group" aria-label="Режим работы">
+<button id="singleMode" aria-pressed="true">Одна ссылка</button>
+<button id="compareMode" aria-pressed="false">Сравнить две ссылки</button>
+</div>
+<div id="single">
 <h1>Проверка ссылки бронирования</h1>
 <form autocomplete="off">
 <label for="url">Адрес из письма или с сайта отеля</label>
@@ -34,7 +39,30 @@
 <details><summary>История на этом устройстве</summary>
 <label><input type="checkbox" id="remember"> Сохранять последние 10 проверенных адресов целиком, включая промокоды</label>
 <div id="history"></div><button id="clear">Очистить историю</button></details>
+</div>
+<div id="pair" hidden>
+<h1>Сравнение ссылок</h1>
+<form id="pairForm" autocomplete="off">
+<div id="sources">
+<label>Исходная ссылка<textarea id="before" rows="3" spellcheck="false" placeholder="Из модуля отеля"></textarea></label>
+<label>Новая ссылка<textarea id="after" rows="3" spellcheck="false" placeholder="Из письма или рекламы"></textarea></label>
+</div>
+<div class="bar"><button class="primary">Сравнить</button>
+<button type="button" id="swap">Поменять местами</button>
+<button type="button" id="pairReset">Очистить</button>
+<button type="button" id="hideSources" aria-expanded="true" aria-controls="sources">Скрыть ввод</button></div>
+</form>
+<div class="bar" id="pairExamples">Примеры <button id="lost">Пропал промокод</button><button id="tracking">Только UTM</button></div>
+<p id="pairNotice" role="status"></p>
+<section id="comparison" tabindex="-1" aria-labelledby="outcome" hidden>
+<div class="result-head"><h2 id="outcome"></h2><span id="counts"></span></div>
+<div id="differences"></div>
+<div id="checks"></div>
+<button id="copyPair">Скопировать сводку без адресов и значений</button>
+<textarea hidden readonly id="pairBrief" rows="6" aria-label="Сводка сравнения"></textarea>
+</section>
+</div>
 <footer>Разбор выполняется в браузере. Цены, доступность и применение промокода проверяйте в модуле отеля.
 <a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a></footer>
-</main><script src="reader.js?v=013"></script><script src="ui.js?v=013"></script>
+</main><script src="reader.js?v=020"></script><script src="ui.js?v=020"></script><script src="compare.js?v=020"></script>
 </body></html>

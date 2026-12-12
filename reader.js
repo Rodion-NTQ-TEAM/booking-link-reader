@@ -123,7 +123,7 @@ function readLink(input, today = localDate()) {
   if (!hasBooking) diagnostics.add('Сверьте параметры проживания с исходным предложением.');
   if (unknown) diagnostics.add('Есть неизвестные параметры. Уточните их назначение.');
   const brief = ['Проверка ссылки бронирования', verdict, ...diagnostics, hint].join('\n');
-  return {address:url.origin+url.pathname, rows, warnings, errors, departure, verdict, hint, brief, hasBooking, unknown};
+  return {address:url.origin+url.pathname, fragment:url.hash, rows, warnings, errors, departure, verdict, hint, brief, hasBooking, unknown, notes:[...diagnostics]};
 }
 
 function oneEdit(a,b) {
@@ -132,4 +132,44 @@ function oneEdit(a,b) {
   while (i<a.length && a[i]===b[i]) i++;
   return a.slice(i+Number(a.length>=b.length)) === b.slice(i+Number(b.length>=a.length));
 }
-if (typeof module !== 'undefined') module.exports = {readLink, examples, isPromo};
+function compareLinks(before, after) {
+  const changes = [];
+  function compare(group, label, left, right, key = '') {
+    if (left.length === right.length && left.every((v,i)=>v === right[i])) return;
+    const status = !right.length ? 'Удалено' : !left.length ? 'Добавлено' : 'Изменено';
+    changes.push({group,label,key,status,left,right});
+  }
+  compare('Адрес','Сайт и путь',[before.address],[after.address]);
+  if (before.fragment !== after.fragment) {
+    const presence = report => report.fragment ? ['Содержимое скрыто'] : [];
+    changes.push({group:'Адрес',label:'Фрагмент после #',key:'',
+      left:presence(before),right:presence(after),
+      status:!before.fragment ? 'Добавлено' : !after.fragment ? 'Удалено' : 'Изменено'});
+  }
+  // Keep the order of repeated values, ignoring the order of unrelated keys.
+  const groups = new Map();
+  for (const [side,report] of [before,after].entries()) {
+    for (const row of report.rows) {
+      if (!groups.has(row.key)) groups.set(row.key, {row, values:[[],[]]});
+      groups.get(row.key).values[side].push(row.value);
+    }
+  }
+  for (const {row,values} of groups.values()) {
+    const group = row.unknown ? 'Другие параметры' :
+      row.key.startsWith('utm_') ? 'Метки кампании' : 'Бронирование';
+    compare(group,row.label,values[0],values[1],row.key);
+  }
+  const title = !changes.length && (before.errors.length || after.errors.length) ? 'Различий не найдено, но есть ошибки' :
+    !changes.length ? 'Адрес и параметры запроса совпадают' :
+    changes.every(c=>c.group === 'Метки кампании') ? 'Отличаются только UTM-метки' :
+    before.address !== after.address ? 'Изменился сайт или путь' :
+    changes.some(c=>c.group === 'Бронирование') ? 'Изменились параметры бронирования' :
+    before.fragment !== after.fragment ? 'Изменился фрагмент после #' :
+    'Есть различия в дополнительных параметрах';
+  const brief = ['Сравнение ссылок', title,
+    ...changes.map(c=>c.status+' · '+c.label),
+    'Исходная — '+before.verdict, ...before.notes,
+    'Новая — '+after.verdict, ...after.notes, before.hint].join('\n');
+  return {changes,title,brief};
+}
+if (typeof module !== 'undefined') module.exports = {readLink, examples, isPromo, compareLinks};

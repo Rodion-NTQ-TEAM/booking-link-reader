@@ -1,7 +1,47 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {readLink} = require('./reader');
+const {readLink,compareLinks} = require('./reader');
 const parse = query => readLink('https://hotel.example/?'+query,'2026-12-12');
+const diff = (a,b) => compareLinks(parse(a),parse(b));
+test('250 distinct fields per side and no overlap',()=>{
+  const query = prefix => Array.from({length:250},(_,i)=>prefix+i+'=1').join('&');
+  const {changes}=diff(query('x'),query('y'));
+  assert.equal(changes.length,500);
+  assert.equal(changes.filter(c=>c.status==='Удалено').length,250);
+});
+test('fragment differences are visible without exposing the fragment',()=>{
+  const result=diff('a=1#SECRET','a=1#OTHER');
+  assert.match(result.title,/фрагмент/);
+  assert.doesNotMatch(JSON.stringify(result),/SECRET|OTHER/);
+});
+test('matching errors do not look like a clean result',()=>{
+  const result=diff('nights=-1','nights=-1');
+  assert.match(result.title,/ошибки/);
+  assert.match(result.brief,/целое число/);
+});
+test('parameter order and equivalent encoding do not matter',()=>{
+  assert.deepEqual(diff('a=x+y&nights=2','nights=2&a=x%20y').changes,[]);
+});
+test('missing, empty and changed fields are distinct',()=>{
+  const {changes}=diff('a=&nights=2','nights=3&b=');
+  assert.deepEqual(changes.map(c=>c.status),['Удалено','Изменено','Добавлено']);
+  assert.deepEqual(changes[0].left,['']);
+});
+test('repeated values keep order and multiplicity',()=>{
+  assert.equal(diff('a=1&a=2','a=2&a=1').changes.length,1);
+  assert.equal(diff('a=1&a=1','a=1').changes.length,1);
+});
+test('tracking-only changes get a separate verdict',()=>{
+  assert.match(diff('utm_source=1','utm_source=2').title,/только UTM/);
+});
+test('renamed aliases remain visible',()=>{
+  assert.equal(diff('be-room=1','room-type=1').changes.length,2);
+});
+test('summary excludes address, unknown names and values',()=>{
+  const result=compareLinks(parse('promo-code-plain=SECRET'),readLink('https://secret.example/?SECRET=SECRET'));
+  assert.match(result.title,/сайт/);
+  assert.doesNotMatch(result.brief,/secret/i);
+});
 for (const query of ['children=2','children-age=4,9','arrival-day-of-week=abc',
   'utm_source=%20','nights=2&nights=2','utm_medium=a&utm_medium=b']) {
   test('review incomplete or repeated '+query,()=>assert.ok(parse(query).warnings.length));
