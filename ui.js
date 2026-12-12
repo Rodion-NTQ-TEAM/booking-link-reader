@@ -58,6 +58,7 @@ function show(report, save) {
   el('share').onclick = async () => {
     try {
       await navigator.clipboard.writeText(report.brief);
+      brief.hidden = true;
       el('notice').textContent = 'Сводка скопирована без адреса и значений.';
     } catch {
       brief.hidden = false;
@@ -83,14 +84,14 @@ function show(report, save) {
     const group = row('params',label,display,severity);
     add(group.firstChild,'code',key || '(без имени)',unknown ? 'unknown' : '');
     if (hidden) continue;
-    const copy = add(group,'button','Копировать');
+    const copy = add(add(group,'dd','','action'),'button','Копировать');
     copy.setAttribute('aria-label','Копировать значение '+key);
     copy.onclick = async () => {
       try { await navigator.clipboard.writeText(value); el('notice').textContent = 'Значение скопировано'; }
       catch { el('notice').textContent = 'Выделите значение и скопируйте вручную.'; }
     };
   }
-  if (!el('stay').childElementCount) add(el('stay'),'div','Нет данных');
+  if (!el('stay').childElementCount) row('stay','Условия проживания','Нет данных');
   if (save && el('remember').checked) {
     recent = [original, ...recent.filter(item=>item!==original)].slice(0,10);
     persist();
