@@ -61,3 +61,20 @@ test('10,000 generated campaigns',()=>{
     assert.equal(result.rows[0].value,String(i));
   }
 });
+
+test('share only trusted labels and instructions',()=>{
+  const result=readLink('https://private.example/SECRET?promo-code-plain=SECRET&be-room=SECRET&room-type=OTHER&utm_SECRET=&arrival-date-offset=+387&SECRET=1&SECRET=1');
+  assert.doesNotMatch(result.brief,/SECRET|OTHER|private|387/);
+  assert.match(result.brief,/Категория номера/);
+  assert.equal(result.rows[1].severity,'warning');
+  assert.equal(result.rows[2].severity,'warning');
+});
+test('errors take precedence over field warnings',()=>{
+  const report=parse('children=-1&children=1&adults=2');
+  assert.match(report.verdict,/Исправьте/);
+  assert.deepEqual(report.rows.map(r=>r.severity),['error','error',undefined]);
+});
+test('no green verdict for tracking alone',()=>{
+  assert.equal(parse('utm_source=email').hasBooking,false);
+  assert.match(parse('utm_source=email').brief,/не распознаны/);
+});

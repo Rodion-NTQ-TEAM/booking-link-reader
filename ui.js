@@ -44,30 +44,43 @@ function show(report, save) {
   if (report.errors.length) add(summary,'span','Ошибок: '+report.errors.length,'error');
   if (report.warnings.length) add(summary,'span','Предупреждений: '+report.warnings.length,'warning');
   for (const id of ['stay','issues','params']) el(id).replaceChildren();
+  const level = report.errors.length ? 'error' : !report.hasBooking ? 'info' :
+    report.warnings.length || report.unknown ? 'warning' : 'ok';
+  add(el('issues'),'p',report.verdict,level+' verdict');
   for (const message of report.errors) add(el('issues'),'p','Ошибка · '+message,'error');
   for (const message of report.warnings) add(el('issues'),'p','Проверить · '+message,'warning');
-  const unknown = report.rows.filter(r=>r.unknown);
-  if (unknown.length) add(el('issues'),'p','Неизвестных параметров: '+unknown.length+'. Их значения показаны ниже без проверки.','info');
-  const hasBooking = report.rows.some(r=>!r.unknown && !r.key.startsWith('utm_'));
-  if (!hasBooking) add(el('issues'),'p',report.rows.length ? 'Условия проживания в запросе не распознаны.' : 'В адресе нет параметров запроса.','info');
-  if (!el('issues').childElementCount) {
-    add(el('issues'),'p','Ошибок формата не найдено','ok');
-    add(el('issues'),'p','Проверьте цену, доступность и применение скидки в модуле отеля.','hint');
-  }
-  function row(parent,label,value) {
+  if (report.unknown) add(el('issues'),'p','Неизвестных параметров: '+report.unknown+'. Их значения показаны ниже без проверки.','info');
+  if (!report.rows.length) add(el('issues'),'p','В адресе нет параметров запроса.','info');
+  add(el('issues'),'p',report.hint,'hint');
+  const brief = el('brief');
+  brief.value = report.brief;
+  brief.hidden = true;
+  el('share').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(report.brief);
+      el('notice').textContent = 'Сводка скопирована без адреса и значений.';
+    } catch {
+      brief.hidden = false;
+      brief.focus();
+      brief.select();
+      el('notice').textContent = 'Скопируйте выделенную сводку вручную.';
+    }
+  };
+  function row(parent,label,value,severity) {
     const group = add(el(parent),'div','');
-    add(group,'dt',label);
+    const term = add(group,'dt',label);
+    if (severity) add(term,'span',severity === 'error' ? 'Ошибка' : 'Проверить',severity+' badge');
     add(group,'dd',value.replace(/^ +/,s=>'␣'.repeat(s.length)) || 'Пусто');
     return group;
   }
-  for (const {key,label,value,unknown} of report.rows) {
+  for (const {key,label,value,unknown,severity} of report.rows) {
     const hidden = masked && isPromo(key);
     const display = hidden ? '••••••' : value;
     if (!unknown && !key.startsWith('utm_')) {
-      row('stay',label,display);
+      row('stay',label,display,severity);
       if (key === 'date' && report.departure && !el('departure')) row('stay','Расчётный выезд',report.departure).id = 'departure';
     }
-    const group = row('params',label,display);
+    const group = row('params',label,display,severity);
     add(group.firstChild,'code',key || '(без имени)',unknown ? 'unknown' : '');
     if (hidden) continue;
     const copy = add(group,'button','Копировать');
@@ -119,7 +132,7 @@ document.querySelector('form').onsubmit = event => {
   render(true);
   if (!original) el('notice').textContent = 'Вставьте ссылку или выберите пример.';
   if (el('report').hidden) input.focus();
-  else el('report').focus();
+  else { el('report').focus(); el('report').scrollIntoView({block:'start'}); }
 };
 el('paste').onclick = async () => {
   try { load(await navigator.clipboard.readText()); }

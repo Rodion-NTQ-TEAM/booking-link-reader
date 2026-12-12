@@ -31,19 +31,26 @@ function readLink(input, today = localDate()) {
     throw Error('Введите одну ссылку с протоколом http:// или https://.');
   const rows = [], warnings = [], errors = [], values = new Map();
   const seen = new Map(), repeated = new Set();
+  const diagnostics = new Set(), severity = new Map();
+  function issue(list, keys, summary, message = summary) {
+    list.push(message);
+    diagnostics.add(summary);
+    for (const key of keys)
+      if (severity.get(key) !== 'error') severity.set(key, list === errors ? 'error' : 'warning');
+  }
   let validDate = false;
   try { decodeURIComponent(url.search); }
-  catch { errors.push('Повреждённая кодировка. Скопируйте исходную ссылку заново, часть текста могла потеряться.'); }
+  catch { issue(errors, [], 'Повреждённая кодировка. Скопируйте исходную ссылку заново, часть текста могла потеряться.'); }
   for (const [key,value] of url.searchParams) {
     if (rows.length >= 250) throw Error('Слишком много параметров. Допустимо до 250 полей.');
     if (seen.has(key) && !repeated.has(key)) {
       repeated.add(key);
       if (seen.get(key) === value || !fields.has(key))
-        warnings.push('Параметр «'+key+'» повторяется. Проверьте, нужен ли повтор.');
+        issue(warnings, [key], 'Удалите ненужные повторы параметров.', 'Параметр «'+key+'» повторяется. Проверьте, нужен ли повтор.');
     }
     seen.set(key,value);
     if (key.startsWith('utm_') && !value.trim())
-      warnings.push('Заполните метку '+key+' или удалите её из ссылки.');
+      issue(warnings, [key], 'Заполните пустую метку кампании.', 'Заполните метку '+key+' или удалите её из ссылки.');
     const label = fields.get(key) ?? (key === 'tl-room' ? 'Категория номера' : null);
     const unknown = !label && !key.startsWith('utm_');
     const row = {key,value,label:label ?? (unknown ? 'Неизвестный параметр' : 'Метка кампании'),unknown};
@@ -51,62 +58,72 @@ function readLink(input, today = localDate()) {
     if (!label) {
       if (unknown && key.length <= 24) {
         const suggestion = [...fields.keys()].find(name => oneEdit(key.toLowerCase(),name));
-        if (suggestion) warnings.push('Возможно, опечатка в «'+key+'». Проверьте имя «'+suggestion+'» в исходной ссылке.');
+        if (suggestion) issue(warnings, [key], 'Проверьте написание имени параметра.', 'Возможно, опечатка в «'+key+'». Проверьте имя «'+suggestion+'» в исходной ссылке.');
       }
       continue;
     }
-    if (key === 'tl-room') warnings.push('tl-room встречается у Ranovsky Park. Проверьте выбор категории в модуле отеля.');
+    if (key === 'tl-room') issue(warnings, [key], 'tl-room встречается у Ranovsky Park. Проверьте выбор категории в модуле отеля.');
     if (!values.has(label)) values.set(label,new Set());
     values.get(label).add(value);
     if (value.trim() === '') {
-      warnings.push('Пустое значение: ' + key + '. Заполните поле или уберите параметр.');
+      issue(warnings, [key], 'Пустое значение: ' + key + '. Заполните поле или уберите параметр.');
       continue;
     }
     if (['nights','adults','children'].includes(key) && (!/^\d+$/.test(value) ||
         !Number.isSafeInteger(Number(value)) || (key !== 'children' && Number(value) === 0)))
-      errors.push(key + ': укажите целое число от ' + (key === 'children' ? '0' : '1') + '. Сейчас количество нельзя использовать в расчёте.');
+      issue(errors, [key], key + ': укажите целое число от ' + (key === 'children' ? '0' : '1') + '. Сейчас количество нельзя использовать в расчёте.');
     if (key === 'children-age' && !/^\d+(,\d+)*$/.test(value))
-      errors.push('Возраст детей укажите целыми числами через запятую, например 4,9.');
+      issue(errors, [key], 'Возраст детей укажите целыми числами через запятую, например 4,9.');
     if (key === 'arrival-day-of-week')
-      warnings.push('Сверьте день недели заезда в модуле отеля. Формат arrival-day-of-week не проверен.');
+      issue(warnings, [key], 'Сверьте день недели заезда в модуле отеля. Формат arrival-day-of-week не проверен.');
     if (key === 'date') {
       const date = new Date(value+'T00:00:00Z');
       if (!/^\d{4}-\d\d-\d\d$/.test(value) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==value)
-        errors.push('Дата заезда некорректна. Проверьте календарь и формат ГГГГ-ММ-ДД.');
+        issue(errors, [key], 'Дата заезда некорректна. Проверьте календарь и формат ГГГГ-ММ-ДД.');
       else {
         validDate = true;
-        if (value < today) warnings.push('Дата заезда уже прошла по календарю устройства. Обновите дату перед отправкой.');
+        if (value < today) issue(warnings, [key], 'Дата заезда уже прошла по календарю устройства. Обновите дату перед отправкой.');
       }
     }
     if (key === 'arrival-date-offset' && !/^[+-]?\d+$/.test(value)) {
-      if (/^ \d+$/.test(value)) warnings.push('Перед числом получился пробел. Используйте arrival-date-offset=%2B'+value.trim()+'.');
-      else warnings.push('Проверьте смещение заезда. Для заезда через два дня используйте arrival-date-offset=%2B2.');
+      if (/^ \d+$/.test(value)) issue(warnings, [key], 'Замените плюс перед смещением на %2B.', 'Перед числом получился пробел. Используйте arrival-date-offset=%2B'+value.trim()+'.');
+      else issue(warnings, [key], 'Проверьте смещение заезда. Для заезда через два дня используйте arrival-date-offset=%2B2.');
     }
   }
   for (const [label,distinct] of values)
-    if (distinct.size > 1) warnings.push('Разные значения для поля «' + label + '». Оставьте одно значение.' +
+    if (distinct.size > 1) issue(warnings, rows.filter(r=>r.label===label).map(r=>r.key), 'Устраните противоречие в поле «'+label+'».', 'Разные значения для поля «' + label + '». Оставьте одно значение.' +
       (label === 'Промокод' ? '' : ' Получены ' + [...distinct].join(', ')));
-  if (url.hash) warnings.push('Часть адреса после # отделена от параметров запроса.');
+  if (url.hash) issue(warnings, [], 'Часть адреса после # отделена от параметров запроса.');
   function single(key) {
     const group = values.get(fields.get(key));
     return group?.size === 1 ? [...group][0] : undefined;
   }
   if (/^\d+$/.test(single('children')) && /^\d+(,\d+)*$/.test(single('children-age')) && Number(single('children')) !== single('children-age').split(',').length)
-    warnings.push('Количество детей и возрастов различается. Укажите по одному возрасту для каждого ребёнка.');
+    issue(warnings, ['children','children-age'], 'Количество детей и возрастов различается. Укажите по одному возрасту для каждого ребёнка.');
   if (/^\d+$/.test(single('children')) && Number(single('children')) > 0 && !seen.has('children-age'))
-    warnings.push('Уточните возраст каждого ребёнка. Для двух детей пример записи — children-age=4,9.');
+    issue(warnings, ['children'], 'Уточните возраст каждого ребёнка. Для двух детей пример записи — children-age=4,9.');
   if (single('children-age')?.trim() && !seen.has('children'))
-    warnings.push('Укажите количество детей в children и сверьте его со списком возрастов.');
+    issue(warnings, ['children-age'], 'Укажите количество детей в children и сверьте его со списком возрастов.');
   const date = single('date'), nights = single('nights');
   const mixed = values.has('Дата заезда') && (values.has('Сдвиг заезда, дней') || values.has('День недели заезда'));
-  if (mixed) warnings.push('Есть дата и смещение. Уточните дату заезда в модуле отеля.');
+  if (mixed) issue(warnings, ['date','arrival-date-offset','arrival-day-of-week'], 'Вместе с датой указано смещение или день недели. Уточните дату заезда в модуле отеля.');
   let departure;
   if (date && validDate && /^\d+$/.test(nights) && Number.isSafeInteger(Number(nights)) && Number(nights)>0 && !mixed) {
     const end = new Date(Date.parse(date+'T00:00:00Z') + Number(nights)*86400000);
     if (Number.isFinite(end.getTime()) && end.getUTCFullYear() <= 9999) departure = end.toISOString().slice(0,10);
-    else errors.push('Проверьте длительность поездки. Дата выезда за пределами календаря.');
+    else issue(errors, ['date','nights'], 'Проверьте длительность поездки. Дата выезда за пределами календаря.');
   }
-  return {address:url.origin+url.pathname, rows, warnings, errors, departure};
+  for (const row of rows) row.severity = severity.get(row.key);
+  const hasBooking = rows.some(r=>!r.unknown && !r.key.startsWith('utm_'));
+  const unknown = rows.filter(r=>r.unknown).length;
+  const verdict = errors.length ? 'Исправьте ошибки перед отправкой' :
+    !hasBooking ? 'Условия проживания не распознаны' :
+    warnings.length || unknown ? 'Проверьте ссылку перед отправкой' : 'Ошибок формата не найдено';
+  const hint = 'Проверьте цену, доступность и применение скидки в модуле отеля.';
+  if (!hasBooking) diagnostics.add('Сверьте параметры проживания с исходным предложением.');
+  if (unknown) diagnostics.add('Есть неизвестные параметры. Уточните их назначение.');
+  const brief = ['Проверка ссылки бронирования', verdict, ...diagnostics, hint].join('\n');
+  return {address:url.origin+url.pathname, rows, warnings, errors, departure, verdict, hint, brief, hasBooking, unknown};
 }
 
 function oneEdit(a,b) {

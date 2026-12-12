@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Booking Link Reader · Проверка ссылки</title>
-<link rel="stylesheet" href="style.css?v=011">
+<link rel="stylesheet" href="style.css?v=012">
 </head>
 <body>
 <main>
@@ -18,14 +18,16 @@
 </form>
 <div id="samples" class="bar">Примеры</div>
 <p role="status" id="notice"></p>
-<div id="report" tabindex="-1" aria-labelledby="address">
+<div id="report" role="region" tabindex="-1" aria-labelledby="address">
 <div class="result-head">
 <h2 id="address"></h2>
 <p id="summary"></p>
 </div>
 <div class="grid">
 <section><h2>Условия проживания</h2><dl id="stay"></dl></section>
-<section><h2>Диагностика</h2><div id="issues"></div></section>
+<section><h2>Диагностика</h2><div id="issues"></div>
+<button id="share">Скопировать сводку без адреса и значений</button>
+<textarea id="brief" aria-label="Сводка для копирования" hidden readonly rows="6"></textarea></section>
 </div>
 <section><h2>Параметры ссылки</h2><dl id="params"></dl></section>
 </div>
@@ -34,5 +36,5 @@
 <div id="history"></div><button id="clear">Очистить историю</button></details>
 <footer>Разбор выполняется в браузере. Цены, доступность и применение промокода проверяйте в модуле отеля.
 <a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a></footer>
-</main><script src="reader.js?v=011"></script><script src="ui.js?v=011"></script>
+</main><script src="reader.js?v=012"></script><script src="ui.js?v=012"></script>
 </body></html>

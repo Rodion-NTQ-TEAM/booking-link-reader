@@ -78,3 +78,10 @@ details label { display:block; margin-block:15px }
   #samples button { padding:7px 10px; min-height:40px }
   #report { margin-top:18px }
 }
+
+[hidden] { display:none !important }
+#share { margin-top:14px }
+.verdict { font-weight:700 }
+.badge { display:inline-block; margin-left:6px; padding:2px 6px; font-size:12px; font-weight:600; border-radius:5px }
+#report { scroll-margin-top:12px }
+#report:focus-visible { outline:2px solid var(--accent); outline-offset:4px }
