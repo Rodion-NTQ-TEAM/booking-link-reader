@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright-core');
-const {readLink,compareLinks} = require('./reader');
+const {readLink,compareLinks,restoreLink} = require('./reader');
 const root = 'https://hotel.example/?';
 const parse = query => readLink(root+query,'2026-12-12');
 const times = [];
@@ -23,6 +23,16 @@ for (let batch=0; batch<100; batch++) {
 }
 times.sort((a,b)=>a-b);
 console.log('100000 parses, 50000 comparisons:',Math.round(times.reduce((a,b)=>a+b)),'ms, p95 per 500 pairs:',Math.round(times[94]),'ms');
+for (let i=0;i<10000;i++) {
+  const promo = ['ЛЕТО','A+B','x&y','A#1','50%'][i%5]+i;
+  const result = restoreLink(parse('promo-code-plain='+encodeURIComponent(promo)+'&adults=2'),
+    root+'nights=3&utm_campaign='+i+'#tab',['promo-code-plain']);
+  assert.equal(result.report.rows.at(-1).value,promo);
+  assert.equal(result.report.rows.length,3);
+  assert.equal(result.report.fragment,'#tab');
+  assert.ok(result.remaining.some(c=>c.key==='adults'));
+}
+console.log('10000 selective restorations passed');
 
 async function browserLoad() {
   const browser = await chromium.launch({channel:process.env.CI ? undefined : 'chrome'});

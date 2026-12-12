@@ -24,7 +24,14 @@ el('compareMode').onclick = () => {
   }
 };
 
+function hideRestoredAddress() {
+  const text = el('restore').querySelector('textarea');
+  if (!text) return;
+  text.remove();
+  el('restore').querySelector('.reveal').textContent = 'Показать адрес';
+}
 function hideSources(hidden) {
+  if (hidden) hideRestoredAddress();
   el('sources').hidden = hidden;
   el('hideSources').setAttribute('aria-expanded',String(!hidden));
   el('hideSources').textContent = hidden ? 'Показать ввод' : 'Скрыть ввод';
@@ -40,6 +47,7 @@ function setPair(left,right) {
 el('lost').onclick = () => setPair(base+'&promo-code-plain=WEEKEND&utm_source=email',
   base.replace('nights=3','nights=2')+'&utm_source=newsletter');
 el('tracking').onclick = () => setPair(base+'&utm_source=email',base+'&utm_source=social');
+el('family').onclick = () => setPair(base+'&children=2&children-age=4,9&be-offer=42',base+'&utm_source=email');
 el('dates').onclick = () => {
   const stay = base+'&date='+(new Date().getFullYear()+1)+'-12-30&be-offer=42';
   setPair(stay,stay.replace('nights=3','nights=4').replace('&be-offer=42','')+'&utm_source=email');
@@ -92,11 +100,79 @@ function drawDifferences(changes) {
   }
 }
 
+function drawRestore(before,after,changes) {
+  if (!changes.some(c=>c.group==='Бронирование' && !c.right.length)) return;
+  const available = recoverable(before,after);
+  if (!available.length) {
+    const reason = before.address !== after.address ? 'Для переноса должны совпадать сайт и путь.' :
+      before.errors.length || after.errors.length ? 'Сначала исправьте ошибки в ссылках.' :
+      'Можно вернуть только однозначные поля без предупреждений, отсутствующие в новой ссылке.';
+    add(el('restore'),'p',reason,'hint');
+    return;
+  }
+  const panel = add(el('restore'),'details','');
+  add(panel,'summary','Вернуть потерянные поля · '+available.length);
+  add(panel,'p','Выберите, что добавить в копию новой ссылки. Оба исходных адреса останутся без изменений.');
+  const list = add(panel,'div','','choices');
+  for (const row of available) {
+    const label = add(list,'label','');
+    const check = add(label,'input','');
+    check.type = 'checkbox';
+    check.value = row.key;
+    add(label,'span',row.label);
+    add(label,'code',row.key);
+  }
+  const preview = add(panel,'div','','preview');
+  preview.setAttribute('role','status');
+  const actions = add(panel,'div','','bar');
+  panel.ontoggle = () => { if (!panel.open && panel.isConnected) hideRestoredAddress(); };
+  const target = sources[1].value;
+  list.onchange = () => {
+    preview.replaceChildren();
+    actions.replaceChildren();
+    const selected = Array.from(list.querySelectorAll(':checked'),node=>node.value);
+    if (!selected.length) return;
+    let result;
+    try { result = restoreLink(before,target,selected); }
+    catch (error) { add(preview,'p',error.message,'warning'); return; }
+    const {url,report,remaining} = result;
+    add(preview,'strong','Выбрано полей — '+selected.length);
+    const labels = [...new Set(remaining.map(c=>c.label))];
+    add(preview,'p',labels.length ? 'Останутся различия — '+labels.join(', ')+'.' : 'После добавления параметры совпадут.');
+    if (report.departure) add(preview,'p','Расчётный выезд — '+report.departure);
+    for (const note of report.notes) add(preview,'p',note,'hint');
+    const promo = report.rows.some(row=>isPromo(row.key));
+    if (promo) add(preview,'p','Полная ссылка содержит промокод.','warning');
+    const copy = add(actions,'button','Скопировать новую ссылку','primary');
+    const reveal = add(actions,'button','Показать адрес','reveal');
+    reveal.onclick = () => {
+      const current = actions.querySelector('textarea');
+      if (current) { hideRestoredAddress(); return; }
+      const text = add(actions,'textarea','');
+      text.readOnly = true;
+      text.value = url;
+      text.rows = 3;
+      text.setAttribute('aria-label','Новая ссылка с выбранными полями');
+      reveal.textContent = 'Скрыть адрес';
+      text.focus();
+      text.select();
+    };
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        if (copy.isConnected) copy.textContent = 'Ссылка скопирована';
+      } catch {
+        if (copy.isConnected) copy.textContent = 'Буфер недоступен. Покажите адрес и скопируйте вручную.';
+      }
+    };
+  };
+}
+
 function renderPair(submit=false) {
   pairNotice.textContent = '';
   el('copyStatus').textContent = '';
   comparison.hidden = true;
-  for (const id of ['differences','filters','checks','priority','counts','outcome']) el(id).replaceChildren();
+  for (const id of ['differences','filters','checks','priority','counts','outcome','restore']) el(id).replaceChildren();
   el('pairBrief').value = '';
   el('pairBrief').hidden = true;
   const reports = [];
@@ -115,6 +191,7 @@ function renderPair(submit=false) {
   el('outcome').textContent = title;
   el('counts').textContent = 'Различий — '+changes.length;
   for (const message of priority) add(el('priority'),'p',message,'warning');
+  drawRestore(...reports,changes);
   drawDifferences(changes);
   const checks = el('checks');
   for (const [i,report] of reports.entries()) {

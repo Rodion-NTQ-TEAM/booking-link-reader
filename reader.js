@@ -189,4 +189,37 @@ function compareLinks(before, after) {
     'Новая — '+after.verdict, ...after.notes, before.hint].join('\n');
   return {changes,title,brief,priority};
 }
-if (typeof module !== 'undefined') module.exports = {readLink, examples, isPromo, compareLinks};
+
+function recoverable(before, after) {
+  if (before.address !== after.address || before.errors.length || after.errors.length) return [];
+  const taken = new Set(after.rows.map(row=>row.label));
+  const counts = new Map();
+  for (const row of before.rows) counts.set(row.label,(counts.get(row.label)||0)+1);
+  return before.rows.filter(row=>fields.has(row.key) && !row.severity && row.value.trim() &&
+    counts.get(row.label) === 1 && !taken.has(row.label) &&
+    !after.rows.some(other=>other.key.trim().toLowerCase()===row.key));
+}
+
+function restoreLink(before, target, keys) {
+  const address = target.trim();
+  const after = readLink(address);
+  const chosen = recoverable(before,after).filter(row=>keys.includes(row.key));
+  if (!chosen.length || chosen.length !== keys.length)
+    throw Error('Выберите только отсутствующие поля без ошибок и повторов.');
+  const extra = new URLSearchParams(chosen.map(row=>[row.key,row.value]));
+  // Only encode appended fields. Keep the original query and fragment intact.
+  const split = address.indexOf('#');
+  const main = split < 0 ? address : address.slice(0,split);
+  const hash = address.slice(main.length);
+  const queryStart = main.indexOf('?');
+  let separator = '&';
+  if (queryStart < 0) separator = '?';
+  else if (queryStart === main.length-1 || main.endsWith('&')) separator = '';
+  const url = main+separator+extra.toString()+hash;
+  const report = readLink(url);
+  const warnings = report.rows.filter(row=>keys.includes(row.key) && row.severity);
+  if (report.errors.length || warnings.length)
+    throw Error(report.notes.join(' ') || 'Проверьте совместимость выбранных полей.');
+  return {url, report, remaining:compareLinks(before,report).changes};
+}
+if (typeof module !== 'undefined') module.exports = {readLink, examples, isPromo, compareLinks, recoverable, restoreLink};

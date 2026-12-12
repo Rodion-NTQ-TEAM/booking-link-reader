@@ -1,8 +1,37 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {readLink,compareLinks} = require('./reader');
+const {readLink,compareLinks,recoverable,restoreLink} = require('./reader');
 const parse = query => readLink('https://hotel.example/?'+query,'2026-12-12');
 const diff = (a,b) => compareLinks(parse(a),parse(b));
+test('recover selected values without re-encoding target or touching fragment',()=>{
+  const result=restoreLink(parse('promo-code-plain=A%2BB%26C&nights=2&adults=3'),
+    'https://hotel.example/?utm_source=a%20b&nights=4#tab',['promo-code-plain']);
+  assert.equal(result.url,'https://hotel.example/?utm_source=a%20b&nights=4&promo-code-plain=A%2BB%26C#tab');
+  assert.equal(result.report.rows.at(-1).value,'A+B&C');
+  assert.ok(result.remaining.some(c=>c.key==='adults'));
+});
+test('do not transfer ambiguous, unknown, existing or tracking fields',()=>{
+  const before=parse('a=1&adults=2&adults=2&be-room=4&room-type=4&be-offer=2&nights=2&utm_source=x');
+  assert.deepEqual(recoverable(before,parse('special-offer=3&nights=')),[]);
+});
+test('do not transfer across origins or paths',()=>{
+  for (const target of ['https://other.example/','https://hotel.example/other','http://hotel.example/'])
+    assert.throws(()=>restoreLink(parse('adults=2'),target,['adults']));
+});
+test('require compatible ages and child count in the resulting link',()=>{
+  const before=parse('children=2&children-age=3,7');
+  assert.throws(()=>restoreLink(before,'https://hotel.example/',['children']));
+  assert.equal(restoreLink(before,'https://hotel.example/',['children','children-age']).report.warnings.length,0);
+});
+test('respect field limit after restoration',()=>{
+  assert.throws(()=>restoreLink(parse('nights=2'),'https://hotel.example/?'+'x=1&'.repeat(250),['nights']),/250/);
+});
+test('restore into empty query and preserve question marks in values',()=>{
+  for (const suffix of ['', '?', '?a=?', '?a=1&', '#tab']) {
+    const result=restoreLink(parse('adults=2'),'https://hotel.example/'+suffix,['adults']);
+    assert.equal(result.report.rows.at(-1).key,'adults');
+  }
+});
 test('bound URL size independently of field count',()=>{
   const prefix='https://hotel.example/?x=';
   const url=prefix.padEnd(65536,'a');

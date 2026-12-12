@@ -104,6 +104,15 @@ details label { display:block; margin-block:15px }
 #checks p { margin:5px 0 0 }
 #priority p { border-radius:8px; margin:6px 0; padding:10px 12px; font-size:15px }
 #copyStatus:not(:empty) { margin-top:10px; font-size:14px; color:var(--accent) }
+#restore details { margin:12px 0; background:var(--soft); border:0; padding:14px 16px; color:var(--ink) }
+#restore summary { font-weight:650; color:var(--accent) }
+#restore .choices { display:flex; flex-wrap:wrap; gap:8px }
+#restore label { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0; cursor:pointer; padding:10px; border:1px solid var(--line); background:var(--card); border-radius:8px }
+#restore input { width:18px; height:18px; accent-color:var(--accent); margin:0 }
+#restore .preview:not(:empty) { margin:14px 0 }
+#restore .preview p { margin:6px 0 }
+#restore .warning { padding:8px; border-radius:6px }
+#restore textarea { background:var(--card) }
 #filters { margin-top:16px; gap:6px }
 #filters button { min-height:36px; border-radius:20px; padding:6px 12px; color:var(--muted) }
 #filters [aria-pressed=true] { border-color:var(--accent); background:var(--soft); color:var(--accent) }
