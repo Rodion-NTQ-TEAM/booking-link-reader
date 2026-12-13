@@ -63,17 +63,23 @@ el('swap').onclick = () => {
 function drawChange(parent, change) {
   const row = add(parent,'div','','change');
   const name = add(row,'div',change.label);
-  if (change.group !== 'Адрес') add(name,'code',change.key || '(без имени)');
+  if (change.group !== 'Адрес' && !change.newKey) add(name,'code',change.key || '(без имени)');
   const tone = {'Удалено':'error','Добавлено':'info','Изменено':'warning'};
-  add(name,'span',change.status,'badge '+(change.group==='Формат ссылки' ? 'info' : tone[change.status]));
+  const format = change.group==='Формат ссылки';
+  const repeat = format && change.left.length && change.right.length && change.left.length!==change.right.length;
+  const status = repeat ? (change.left.length<change.right.length ? 'Добавлен повтор' : 'Убран повтор') : change.status;
+  add(name,'span',status,'badge '+(format ? 'info' : tone[change.status]));
   for (const [i,values] of [change.left,change.right].entries()) {
     const cell = add(row,'div','');
     add(cell,'small',i ? 'Стало' : 'Было');
+    if (change.newKey) add(cell,'code',i ? change.newKey : change.key);
     if (!values.length) add(cell,'em','Нет поля');
-    for (const value of values) {
+    const identical = values.length > 1 && values.every(value=>value===values[0]);
+    for (const value of identical ? values.slice(0,1) : values) {
       if (!value) add(cell,'em','Пустое значение');
       else add(cell,'strong',isPromo(change.key) ? '••••••' : value.replace(/^ +/,s=>'␣'.repeat(s.length)));
     }
+    if (identical) add(cell,'small','Число записей — '+values.length);
   }
 }
 
@@ -88,7 +94,16 @@ function drawDifferences(changes) {
     const section = add(differences,'div','');
     add(section,'h3',group);
     if (group==='Формат ссылки') add(section,'p','Значения этих полей совпадают. Проверьте имена и повторы в модуле отеля.','hint');
-    for (const change of rows) drawChange(section,change);
+    const limit = 20;
+    for (const change of rows.slice(0,limit)) drawChange(section,change);
+    if (rows.length > limit) {
+      const expandable = add(section,'details','','moreChanges');
+      add(expandable,'summary','Ещё '+(rows.length-limit)+' · '+group);
+      expandable.ontoggle = () => {
+        if (!expandable.open || expandable.childElementCount>1) return;
+        for (const change of rows.slice(limit)) drawChange(expandable,change);
+      };
+    }
     sections.push({group,section,count:rows.length});
   }
   filters.hidden = sections.length < 2;

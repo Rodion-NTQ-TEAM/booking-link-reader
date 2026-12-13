@@ -149,8 +149,29 @@ test('repeated values keep order and multiplicity',()=>{
 test('tracking-only changes get a separate verdict',()=>{
   assert.match(diff('utm_source=1','utm_source=2').title,/только UTM/);
 });
-test('renamed aliases remain visible',()=>{
-  assert.equal(diff('be-room=1','room-type=1').changes.length,2);
+test('one-to-one renames show both keys in one row in either direction',()=>{
+  for (const [a,b] of [['be-room','room-type'],['special-offer','be-offer']]) {
+    const result=diff(a+'=1',b+'=1');
+    assert.equal(result.changes.length,1);
+    assert.equal(result.changes[0].status,'Смена имени');
+    assert.ok(result.brief.includes(a+' → '+b));
+    const reverse=diff(b+'=1',a+'=2');
+    assert.equal(reverse.changes.length,1);
+    assert.equal(reverse.changes[0].key,b);
+    assert.equal(reverse.changes[0].newKey,a);
+    assert.equal(reverse.changes[0].group,'Бронирование');
+    assert.deepEqual(reverse.changes[0].right,['2']);
+  }
+});
+test('ambiguous alias groups retain all input values',()=>{
+  const {changes}=diff('be-room=1&be-room=2','room-type=1');
+  assert.equal(changes.length,2);
+  assert.deepEqual(changes[0].left,['1','2']);
+  assert.ok(changes.every(c=>!c.newKey));
+});
+test('matching aliases on both sides do not create a rename',()=>{
+  const q='be-offer=1&special-offer=1';
+  assert.deepEqual(diff(q,q).changes,[]);
 });
 test('summary excludes address, unknown names and values',()=>{
   const result=compareLinks(parse('promo-code-plain=SECRET'),readLink('https://secret.example/?SECRET=SECRET'));

@@ -129,6 +129,16 @@ async function accessibility(page) {
  assert.doesNotMatch(await page.evaluate(()=>window.copied),/WEEKEND|hotel.example|newsletter/);
  await page.click('#rename');
  assert.match(await page.innerText('#outcome'),/совпадают/);
+ assert.equal(await page.locator('.change').count(),2);
+ assert.match(await page.innerText('#differences'),/Смена имени/);
+ assert.match(await page.innerText('#differences'),/Число записей — 2/);
+ assert.match(await page.innerText('#differences'),/Добавлен повтор/);
+ assert.deepEqual(await page.locator('.change').first().locator('code').allTextContents(),['be-offer','special-offer']);
+ await accessibility(page);
+ if(process.env.SCREENSHOTS)await page.screenshot({path:'rename-'+width+'.png',fullPage:true});
+ await page.click('#swap');
+ assert.match(await page.innerText('#differences'),/Убран повтор/);
+ assert.deepEqual(await page.locator('.change').first().locator('code').allTextContents(),['special-offer','be-offer']);
  assert.match(await page.innerText('#differences'),/Формат ссылки/);
  assert.equal(await page.locator('#restore details').count(),0);
  await page.click('#emptyRate');

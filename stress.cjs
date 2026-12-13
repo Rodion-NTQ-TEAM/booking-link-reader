@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright-core');
-const {readLink,compareLinks,restoreLink} = require('./reader');
+const {readLink,compareLinks,restoreLink,recoverable} = require('./reader');
 const root = 'https://hotel.example/?';
 const parse = query => readLink(root+query,'2026-12-12');
 const times = [];
@@ -33,6 +33,29 @@ for (let i=0;i<10000;i++) {
   assert.ok(result.remaining.some(c=>c.key==='adults'));
 }
 console.log('10000 selective restorations passed');
+
+const hotels = require('./hotel-links.json').flatMap(site=>site.links.map(url=>readLink(url)));
+let comparisons=0, filled=0;
+for (const left of hotels) {
+  for (const right of hotels) {
+    const result = compareLinks(left,right);
+    assert.equal(result.changes.length===0,left===right);
+    assert.equal(result.changes.some(c=>c.group==='Адрес'),left.address!==right.address);
+    assert.equal(recoverable(left,right).length,0);
+    assert.ok(!result.brief.includes(left.address));
+    comparisons++;
+  }
+  const {key,value}=left.rows[0];
+  if (key==='tl-room') continue;
+  for (const slot of [key,key+'=',key+'=%20',key+'=+',key+'=%09']) {
+    const target=left.address+'?utm_source=a%20b&&'+slot+'&adults=2#tab';
+    const result=restoreLink(left,target,[key]);
+    assert.equal(result.url,left.address+'?utm_source=a%20b&&'+key+'='+value+'&adults=2#tab');
+    assert.equal(recoverable(left,result.report).length,0);
+    filled++;
+  }
+}
+console.log(comparisons,'ordered hotel pairs and',filled,'generated empty slots passed');
 
 async function browserLoad() {
   const browser = await chromium.launch({channel:process.env.CI ? undefined : 'chrome'});
@@ -93,9 +116,20 @@ async function browserLoad() {
       const width = document.documentElement.scrollWidth;
       return {changes:document.querySelectorAll('.change').length, width, ms:Math.round(performance.now()-start)};
     },root);
-    assert.equal(result.changes,500);
+    assert.equal(result.changes,20);
     assert.equal(result.width,360);
-    console.log('Mobile render including layout:',result);
+    assert.match(await page.innerText('#counts'),/500/);
+    assert.match(await page.inputValue('#pairBrief'),/× 250/);
+    console.log('Mobile initial render including layout:',result);
+    const expand = page.locator('.moreChanges summary');
+    await expand.click();
+    await page.waitForFunction(()=>document.querySelectorAll('.change').length===500);
+    assert.equal(await page.locator('.change:visible').count(),500);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),360);
+    await expand.click();
+    await expand.click();
+    assert.equal(await page.locator('.change').count(),500);
+    console.log('All 500 differences visible after expanding twice');
     await page.click('#pairReset');
     assert.equal(await page.locator('.change').count(),0);
     await page.evaluate(root=>localStorage.setItem('reader-history',JSON.stringify([root+'promo-code-plain=PRIVATE'])),root);

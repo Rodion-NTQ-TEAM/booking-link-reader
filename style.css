@@ -97,7 +97,7 @@ details label { display:block; margin-block:15px }
 #outcome { margin:0; font-size:22px }
 #differences h3 { margin:20px 0 0; font-size:14px; color:var(--accent); padding-bottom:6px }
 .change { display:grid; grid-template-columns:40% 1fr 1fr; gap:14px; padding:14px 0; border-top:1px solid var(--line) }
-.change .badge { margin:5px 0 0 }
+.change .badge { display:block; width:fit-content; margin:5px 0 0 }
 .change strong,.change small,.change em { display:block; white-space:pre-wrap }
 #checks { margin:18px 0; color:var(--ink) }
 #checks div { border-radius:10px; padding:14px; background:var(--bg) }
@@ -113,6 +113,9 @@ details label { display:block; margin-block:15px }
 #restore .preview p { margin:6px 0 }
 #restore .warning { padding:8px; border-radius:6px }
 #restore textarea { background:var(--card) }
+.moreChanges { margin-top:4px; padding:0; border:0; color:inherit; font-size:inherit }
+.moreChanges summary { padding:12px 0; color:var(--accent); font-size:14px; font-weight:600 }
+.change code { overflow-wrap:anywhere }
 #filters { margin-top:16px; gap:6px }
 #filters button { min-height:36px; border-radius:20px; padding:6px 12px; color:var(--muted) }
 #filters [aria-pressed=true] { border-color:var(--accent); background:var(--soft); color:var(--accent) }

@@ -180,6 +180,21 @@ function compareLinks(before, after) {
       groups.get(row.key).values[side].push(row.value);
     }
   }
+  // Combine only a one-to-one rename. Keep ambiguous and repeated inputs visible.
+  for (const [a,b] of [['be-offer','special-offer'],['be-room','room-type']]) {
+    const first = groups.get(a), second = groups.get(b);
+    if (!first || !second) continue;
+    const [oldEntry,newEntry] = first.values[0].length ? [first,second] : [second,first];
+    if (oldEntry.values[0].length !== 1 || newEntry.values[1].length !== 1 ||
+        oldEntry.values[1].length || newEntry.values[0].length) continue;
+    const label = oldEntry.row.label;
+    const same = unchanged.has(label);
+    changes.push({group:same ? 'Формат ссылки' : 'Бронирование',label,
+      key:oldEntry.row.key,newKey:newEntry.row.key,left:oldEntry.values[0],right:newEntry.values[1],
+      status:same ? 'Смена имени' : 'Изменено'});
+    groups.delete(a);
+    groups.delete(b);
+  }
   for (const {row,values} of groups.values()) {
     const group = fields.has(row.key) && unchanged.has(row.label) ? 'Формат ссылки' :
       row.unknown ? 'Другие параметры' :
@@ -206,7 +221,8 @@ function compareLinks(before, after) {
     'Есть различия в дополнительных параметрах';
   const lines = new Map();
   for (const change of changes) {
-    const line = change.group === 'Формат ссылки' ? 'Изменена запись поля «'+change.label+'»' : change.status+' · '+change.label;
+    const line = change.newKey ? change.status+' · '+change.label+' ('+change.key+' → '+change.newKey+')' :
+      change.group === 'Формат ссылки' ? 'Изменена запись поля «'+change.label+'»' : change.status+' · '+change.label;
     if (change.group === 'Формат ссылки' && lines.has(line)) continue;
     lines.set(line,(lines.get(line) || 0)+1);
   }
