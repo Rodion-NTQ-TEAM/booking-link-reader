@@ -1,0 +1,97 @@
+// The same parser powers the browser and the offline tests.
+const readBatchLink = typeof module === 'undefined' ? readLink : require('./reader').readLink;
+const batchLimit = 10000;
+const fileLimit = 5 * 1024 * 1024;
+const heading = /^(url|link|href|ссылка|адрес|ссылка на бронирование|booking[ _-]?(url|link))$/i;
+
+function chooseSeparator(text) {
+  const first=text.trimStart().split('\n',1)[0].trim();
+  if (/^https?:\/\//i.test(first) && !first.includes('\t') && !first.includes(';') &&
+      !first.replace(/([?&]children-age=)\d+(,\d+)+(?=&|#|$)/gi,'').includes(',')) return '';
+  if (heading.test(first)) return '';
+  const counts = new Map([['\t',0],[';',0],[',',0]]);
+  let quoted = false;
+  for (const char of text.trimStart()) {
+    if (char==='"') quoted = !quoted;
+    if (quoted) continue;
+    if (char==='\n' || char==='\r') break;
+    if (counts.has(char)) counts.set(char,counts.get(char)+1);
+  }
+  const [char,count]=[...counts].sort((a,b)=>b[1]-a[1])[0];
+  return count ? char : '';
+}
+
+function importRows(raw, separator='auto') {
+  if (raw.length>fileLimit) throw Error('Превышен лимит размера списка.');
+  const text=raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  if (separator==='auto') separator=chooseSeparator(text);
+  const rows=[];
+  let line=1, start=1, cells=[], value='', quoted=false, closed=false, total=0;
+  function finishCell() {
+    if (cells.length>=100 || ++total>300000) throw Error('Слишком много столбцов или ячеек. Оставьте столбец со ссылками.');
+    cells.push(value.trim());
+    value='';
+    closed=false;
+  }
+  for (let i=0;i<=text.length;i++) {
+    const char=text[i] ?? '\n';
+    if (quoted) {
+      if (char==='"') {
+        if (text[i+1]==='"') { value+='"'; i++; }
+        else { quoted=false; closed=true; }
+      } else {
+        if (char==='\n') line++;
+        value+=char;
+      }
+    } else if (char==='\n') {
+      if (cells.length || value.trim() || closed) {
+        finishCell();
+        rows.push({line:start,cells});
+        if (rows.length>batchLimit+1) throw Error('За один раз можно проверить до 10 000 строк.');
+      }
+      cells=[]; value=''; start=++line;
+    } else if (char===separator) finishCell();
+    else if (char==='"' && !value && !closed) quoted=true;
+    else if (!closed) value+=char;
+    else if (!/\s/.test(char)) throw Error('Проверьте разделитель или кавычки в строке '+start+'.');
+  }
+  if (quoted) throw Error('Незакрытые кавычки в строке '+start+'.');
+  if (!rows.length) throw Error('Добавьте список ссылок или выберите файл.');
+  const width=rows.reduce((n,r)=>Math.max(n,r.cells.length),0);
+  const scores=Array(width).fill(0);
+  for (const {cells} of rows) cells.forEach((v,i)=>{
+    if (/^https?:\/\//i.test(v)) scores[i]+= /[?&](?:be-room|room-type|tl-room|be-offer|special-offer|nights|adults|children|date|promo-code-plain)=/.test(v) ? 3 : 1;
+  });
+  const named=rows[0].cells.findIndex(v=>heading.test(v));
+  const header=named>=0 && !rows[0].cells.some(v=>/^https?:\/\//i.test(v));
+  if (header) rows[0].cells.forEach((v,i)=>{
+    if (heading.test(v) && (scores[i] || !scores.some(Boolean))) scores[i]+=0.5;
+  });
+  const column=scores.indexOf(Math.max(...scores));
+  return {rows,width,header,column,separator};
+}
+
+function batchEntries(table,column=table.column,header=table.header) {
+  const rows=table.rows.slice(header ? 1 : 0);
+  if (!rows.length) throw Error('После заголовка нет данных. Проверьте первую строку.');
+  if (rows.length>batchLimit) throw Error('За один раз можно проверить до 10 000 строк.');
+  const extra=header && rows.find(row=>row.cells.length>table.rows[0].cells.length);
+  if (extra) throw Error('В строке '+extra.line+' больше столбцов, чем в заголовке. Проверьте разделитель и заключите ссылки с разделителем в кавычки.');
+  return rows.map(({line,cells})=>({line,url:cells[column] || ''}));
+}
+
+function checkEntry({line,url},seen) {
+  const duplicate=url ? seen.get(url) : undefined;
+  if (url && !duplicate) seen.set(url,line);
+  const result={line,url,duplicate,site:'—',status:'error'};
+  if (!url) return {...result,message:'Пустая ячейка'};
+  try {
+    const report=readBatchLink(url);
+    result.site=new URL(url).hostname;
+    result.status=report.errors.length ? 'error' :
+      report.warnings.length || report.unknown || !report.hasBooking ? 'warning' : 'ok';
+    result.message=report.errors[0] || report.notes[0] || report.verdict;
+  } catch (error) { result.message=error.message; }
+  return result;
+}
+if (typeof module!=='undefined') module.exports={importRows,batchEntries,checkEntry};

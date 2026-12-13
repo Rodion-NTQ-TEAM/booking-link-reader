@@ -3,11 +3,13 @@ const comparison = el('comparison');
 const pairNotice = el('pairNotice');
 const base = 'https://hotel.example/booking/?adults=2&nights=3';
 
-function mode(pair) {
+function mode(pair,batch=false) {
   pasteVersion++;
-  el('single').hidden = pair;
+  el('single').hidden = pair || batch;
+  el('batch').hidden = !batch;
   el('pair').hidden = !pair;
-  el('singleMode').setAttribute('aria-pressed',String(!pair));
+  el('batchMode').setAttribute('aria-pressed',String(batch));
+  el('singleMode').setAttribute('aria-pressed',String(!pair && !batch));
   el('compareMode').setAttribute('aria-pressed',String(pair));
 }
 el('singleMode').onclick = () => mode(false);

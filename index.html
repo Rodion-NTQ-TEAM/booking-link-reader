@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Booking Link Reader · Проверка ссылки</title>
-<link rel="stylesheet" href="style.css?v=031">
+<link rel="stylesheet" href="style.css?v=040">
 </head>
 <body>
 <main>
@@ -13,6 +13,7 @@
 <div class="bar modes" role="group" aria-label="Режим работы">
 <button id="singleMode" aria-pressed="true">Одна ссылка</button>
 <button id="compareMode" aria-pressed="false">Сравнить две ссылки</button>
+<button id="batchMode" aria-pressed="false">Список</button>
 </div>
 <div id="single">
 <h1>Проверка ссылки бронирования</h1>
@@ -68,7 +69,37 @@
 <textarea hidden readonly id="pairBrief" rows="6" aria-label="Сводка сравнения"></textarea>
 </section>
 </div>
+<div id="batch" hidden>
+<h1>Проверка списка ссылок</h1>
+<form id="batchForm" autocomplete="off">
+<label for="bulk">По одной ссылке на строку или таблица из Excel</label>
+<textarea id="bulk" rows="4" placeholder="https://hotel.example/booking/?nights=3" spellcheck="false"></textarea>
+<div class="bar">
+<button class="primary" id="runBatch">Проверить список</button>
+<input hidden type="file" id="csv" accept=".csv,.tsv,.txt">
+<button type="button" id="pickFile">Загрузить CSV</button>
+<button type="button" id="sampleBatch">Пример</button>
+<button type="button" id="clearBatch">Очистить</button>
+<button type="button" id="hideBatch" aria-controls="bulk" aria-expanded="true" hidden>Скрыть ввод</button>
+</div>
+<p class="hint" id="bulkHint">До 10 000 строк · CSV, TSV или TXT до 5 МБ · Обработка на устройстве без записи в историю · <a href="example.csv" download>Скачать пример CSV</a></p>
+<p id="fileName" hidden></p>
+<div id="mapping" hidden class="bar">
+<label>Разделитель <select id="delimiter"><option value="auto">Авто</option><option value=";">Точка с запятой</option><option value=",">Запятая</option><option value="tab">Табуляция</option><option value="">Один столбец</option></select></label>
+<label>Ссылки <select id="column"></select></label>
+<label><input id="hasHeader" type="checkbox"> Первая строка — заголовок</label>
+</div>
+</form>
+<p id="batchNotice" role="status"></p>
+<section id="batchReport" hidden aria-label="Результаты проверки">
+<div id="totals" role="group" aria-label="Фильтр по результату"></div>
+<p id="range"></p>
+<div id="entries"></div>
+<div class="bar" id="pager"><button id="prevBatch">Назад</button><button id="nextBatch">Далее</button></div>
+</section>
+</div>
 <footer>Разбор выполняется в браузере. Цены, доступность и применение промокода проверяйте в модуле отеля.
 <a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a></footer>
-</main><script src="reader.js?v=031"></script><script src="ui.js?v=031"></script><script src="compare.js?v=031"></script>
+</main><script src="reader.js?v=040"></script><script src="ui.js?v=040"></script><script src="compare.js?v=040"></script>
+<script src="batch.js?v=040"></script><script src="batch-ui.js?v=040"></script>
 </body></html>

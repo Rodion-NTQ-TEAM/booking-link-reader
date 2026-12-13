@@ -132,6 +132,28 @@ async function browserLoad() {
     console.log('All 500 differences visible after expanding twice');
     await page.click('#pairReset');
     assert.equal(await page.locator('.change').count(),0);
+    await page.click('#batchMode');
+    const csv='id;url\n'+Array.from({length:10000},(_,i)=>i+';'+root+'be-offer='+i%5000).join('\n');
+    const loaded=performance.now();
+    await page.setInputFiles('#csv',{name:'large.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+    await page.locator('#column').waitFor();
+    await page.click('#runBatch');
+    await page.locator('#batchReport').waitFor();
+    console.log('10000 CSV rows including file import and first page:',Math.round(performance.now()-loaded),'ms');
+    assert.deepEqual(await page.locator('#totals strong').allTextContents(),['10000','0','0','10000','5000']);
+    assert.equal(await page.locator('.batchRow').count(),25);
+    await page.click('#nextBatch');
+    assert.match(await page.innerText('#range'),/26–50/);
+    await page.click('#prevBatch');
+    await page.click('#totals button:last-child');
+    assert.match(await page.innerText('#entries'),/Повтор строки 2\b/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.evaluate(()=>{
+      document.getElementById('runBatch').click();
+      document.getElementById('clearBatch').click();
+    });
+    await page.click('#sampleBatch');
+    assert.equal(await page.locator('.batchRow').count(),5);
     await page.evaluate(root=>localStorage.setItem('reader-history',JSON.stringify([root+'promo-code-plain=PRIVATE'])),root);
     await page.reload();
     await page.locator('details').evaluate(node=>node.open=true);
