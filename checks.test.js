@@ -3,6 +3,11 @@ const assert = require('node:assert/strict');
 const {readLink,compareLinks,recoverable,restoreLink} = require('./reader');
 const parse = query => readLink('https://hotel.example/?'+query,'2026-12-12');
 const diff = (a,b) => compareLinks(parse(a),parse(b));
+test('checkout cannot exceed four-digit calendar years',()=>{
+  const report=parse('date=9999-12-31&nights=1');
+  assert.equal(report.departure,undefined);
+  assert.match(report.errors[0],/календаря/);
+});
 test('recover selected values without re-encoding target or touching fragment',()=>{
   const result=restoreLink(parse('promo-code-plain=A%2BB%26C&nights=2&adults=3'),
     'https://hotel.example/?utm_source=a%20b&nights=4#tab',['promo-code-plain']);
@@ -12,7 +17,51 @@ test('recover selected values without re-encoding target or touching fragment',(
 });
 test('do not transfer ambiguous, unknown, existing or tracking fields',()=>{
   const before=parse('a=1&adults=2&adults=2&be-room=4&room-type=4&be-offer=2&nights=2&utm_source=x');
-  assert.deepEqual(recoverable(before,parse('special-offer=3&nights=')),[]);
+  assert.deepEqual(recoverable(before,parse('special-offer=3&nights=5')),[]);
+});
+test('fill empty slots in place and append missing fields only',()=>{
+  const result=restoreLink(parse('be-offer=42&adults=2&nights=3'),
+    'https://hotel.example/?utm_source=a%20b&&%62e-offer=%20&adults#tab',['be-offer','adults','nights']);
+  assert.equal(result.url,'https://hotel.example/?utm_source=a%20b&&be-offer=42&adults=2&nights=3#tab');
+});
+test('do not fill duplicate, alternate or differently cased slots',()=>{
+  for (const q of ['be-offer=&be-offer=','special-offer=','BE-OFFER=','special-offer=1&be-offer='])
+    assert.deepEqual(recoverable(parse('be-offer=42'),parse(q)),[]);
+});
+test('same id under an alias or repeated has no booking change',()=>{
+  for (const q of ['special-offer=42','be-offer=42&be-offer=42']) {
+    const report=diff('be-offer=42',q);
+    assert.ok(report.changes.every(c=>c.group==='Формат ссылки'));
+    assert.match(report.title,/совпадают/);
+    assert.doesNotMatch(report.brief,/Удалено|Добавлено/);
+  }
+});
+test('different id, conflict or unofficial name needs review',()=>{
+  for (const q of ['room-type=5','be-room=4&be-room=5','tl-room=4','room-type='])
+    assert.ok(diff('be-room=4',q).changes.some(c=>c.group==='Бронирование'));
+});
+test('public hotel corpus and generated alias comparisons',()=>{
+  const sites=require('./hotel-links.json');
+  const seen=new Set();
+  assert.ok(new Set(sites.map(s=>new URL(s.source).hostname)).size>=15);
+  for (const {source,links} of sites) {
+    for (const link of links) {
+      assert.equal(new URL(source).origin,new URL(link).origin);
+      assert.ok(!seen.has(link));
+      seen.add(link);
+      const [,key,value]=link.match(/\?(room-type|tl-room|special-offer)=(\d+)$/);
+      const report=readLink(link);
+      assert.equal(report.rows.length,1);
+      assert.equal(report.rows[0].label,key==='special-offer'?'Тариф':'Категория номера');
+      assert.equal(report.rows[0].value,value);
+      assert.equal(report.errors.length,0);
+      if (key==='tl-room') { assert.ok(report.warnings.length); continue; }
+      const alias=key==='room-type'?'be-room':'be-offer';
+      const renamed=readLink(link.replace('?'+key+'=','?'+alias+'='));
+      assert.match(compareLinks(report,renamed).title,/совпадают/);
+    }
+  }
+  assert.equal(seen.size,117);
 });
 test('do not transfer across origins or paths',()=>{
   for (const target of ['https://other.example/','https://hotel.example/other','http://hotel.example/'])

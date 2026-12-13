@@ -1,0 +1,204 @@
+[
+  {
+    "source": "https://avanta-hotel.ru/rooms/",
+    "links": [
+      "https://avanta-hotel.ru/reservation/?room-type=7430",
+      "https://avanta-hotel.ru/reservation/?room-type=7433",
+      "https://avanta-hotel.ru/reservation/?room-type=7434",
+      "https://avanta-hotel.ru/reservation/?room-type=7436"
+    ]
+  },
+  {
+    "source": "https://belgorod.amaks-hotels.ru/rooms/",
+    "links": [
+      "https://belgorod.amaks-hotels.ru/booking/?room-type=2332",
+      "https://belgorod.amaks-hotels.ru/booking/?room-type=2333",
+      "https://belgorod.amaks-hotels.ru/booking/?room-type=2338",
+      "https://belgorod.amaks-hotels.ru/booking/?room-type=2339",
+      "https://belgorod.amaks-hotels.ru/booking/?room-type=2341",
+      "https://belgorod.amaks-hotels.ru/booking/?room-type=7345"
+    ]
+  },
+  {
+    "source": "https://gg-sochi.ru/special-offers/",
+    "links": [
+      "https://gg-sochi.ru/booking/?special-offer=313125",
+      "https://gg-sochi.ru/booking/?special-offer=320109",
+      "https://gg-sochi.ru/booking/?special-offer=639791"
+    ]
+  },
+  {
+    "source": "https://hotel-alexander.ru/rooms",
+    "links": [
+      "https://hotel-alexander.ru/booking?room-type=275619",
+      "https://hotel-alexander.ru/booking?room-type=275620",
+      "https://hotel-alexander.ru/booking?room-type=275621",
+      "https://hotel-alexander.ru/booking?room-type=275622",
+      "https://hotel-alexander.ru/booking?room-type=275623",
+      "https://hotel-alexander.ru/booking?room-type=276894",
+      "https://hotel-alexander.ru/booking?room-type=288174",
+      "https://hotel-alexander.ru/booking?room-type=288466",
+      "https://hotel-alexander.ru/booking?room-type=288468",
+      "https://hotel-alexander.ru/booking?room-type=309977"
+    ]
+  },
+  {
+    "source": "https://hotel-n.ru/rooms/",
+    "links": [
+      "https://hotel-n.ru/booking/?room-type=353073"
+    ]
+  },
+  {
+    "source": "https://izhevsk.amaks-hotels.ru/rooms/",
+    "links": [
+      "https://izhevsk.amaks-hotels.ru/booking/?room-type=13719",
+      "https://izhevsk.amaks-hotels.ru/booking/?room-type=13723",
+      "https://izhevsk.amaks-hotels.ru/booking/?room-type=17555",
+      "https://izhevsk.amaks-hotels.ru/booking/?room-type=27825",
+      "https://izhevsk.amaks-hotels.ru/booking/?room-type=43218",
+      "https://izhevsk.amaks-hotels.ru/booking/?room-type=83071"
+    ]
+  },
+  {
+    "source": "https://kon-dvor.ru/rooms/",
+    "links": [
+      "https://kon-dvor.ru/booking/?room-type=44500",
+      "https://kon-dvor.ru/booking/?room-type=44501",
+      "https://kon-dvor.ru/booking/?room-type=44502",
+      "https://kon-dvor.ru/booking/?room-type=44503",
+      "https://kon-dvor.ru/booking/?room-type=44504",
+      "https://kon-dvor.ru/booking/?room-type=44505",
+      "https://kon-dvor.ru/booking/?room-type=44681"
+    ]
+  },
+  {
+    "source": "https://lermontov-hotel.ru/ru/rooms",
+    "links": [
+      "https://lermontov-hotel.ru/ru/booking?room-type=155184",
+      "https://lermontov-hotel.ru/ru/booking?room-type=155185",
+      "https://lermontov-hotel.ru/ru/booking?room-type=155186",
+      "https://lermontov-hotel.ru/ru/booking?room-type=155187",
+      "https://lermontov-hotel.ru/ru/booking?room-type=155188",
+      "https://lermontov-hotel.ru/ru/booking?room-type=155189",
+      "https://lermontov-hotel.ru/ru/booking?room-type=172286"
+    ]
+  },
+  {
+    "source": "https://okahotel.ru/rooms/",
+    "links": [
+      "https://okahotel.ru/online-reservation/?room-type=21819",
+      "https://okahotel.ru/online-reservation/?room-type=21820",
+      "https://okahotel.ru/online-reservation/?room-type=21821",
+      "https://okahotel.ru/online-reservation/?room-type=21822",
+      "https://okahotel.ru/online-reservation/?room-type=21823",
+      "https://okahotel.ru/online-reservation/?room-type=21959",
+      "https://okahotel.ru/online-reservation/?room-type=239157",
+      "https://okahotel.ru/online-reservation/?room-type=254326",
+      "https://okahotel.ru/online-reservation/?room-type=279803",
+      "https://okahotel.ru/online-reservation/?room-type=68936",
+      "https://okahotel.ru/online-reservation/?room-type=68937"
+    ]
+  },
+  {
+    "source": "https://omsk.amaks-hotels.ru/rooms/",
+    "links": [
+      "https://omsk.amaks-hotels.ru/booking/?room-type=147187",
+      "https://omsk.amaks-hotels.ru/booking/?room-type=148765",
+      "https://omsk.amaks-hotels.ru/booking/?room-type=16162",
+      "https://omsk.amaks-hotels.ru/booking/?room-type=166075",
+      "https://omsk.amaks-hotels.ru/booking/?room-type=19475",
+      "https://omsk.amaks-hotels.ru/booking/?room-type=19477",
+      "https://omsk.amaks-hotels.ru/booking/?room-type=240111",
+      "https://omsk.amaks-hotels.ru/booking/?room-type=78588"
+    ]
+  },
+  {
+    "source": "https://parkhotel44.ru/rooms",
+    "links": [
+      "https://parkhotel44.ru/booking?room-type=111041",
+      "https://parkhotel44.ru/booking?room-type=111052",
+      "https://parkhotel44.ru/booking?room-type=111064"
+    ]
+  },
+  {
+    "source": "https://peoplehotel.ru/rooms/",
+    "links": [
+      "https://peoplehotel.ru/booking?room-type=149184",
+      "https://peoplehotel.ru/booking?room-type=196195",
+      "https://peoplehotel.ru/booking?room-type=217230",
+      "https://peoplehotel.ru/booking?room-type=284626",
+      "https://peoplehotel.ru/booking?room-type=290687",
+      "https://peoplehotel.ru/booking?room-type=293771",
+      "https://peoplehotel.ru/booking?room-type=37401",
+      "https://peoplehotel.ru/booking?room-type=37402",
+      "https://peoplehotel.ru/booking?room-type=37403",
+      "https://peoplehotel.ru/booking?room-type=37404",
+      "https://peoplehotel.ru/booking?room-type=37405",
+      "https://peoplehotel.ru/booking?room-type=37406",
+      "https://peoplehotel.ru/booking?room-type=37407",
+      "https://peoplehotel.ru/booking?room-type=37408"
+    ]
+  },
+  {
+    "source": "https://ranovsky-park.ru/nomera",
+    "links": [
+      "https://ranovsky-park.ru/reservation?tl-room=208940",
+      "https://ranovsky-park.ru/reservation?tl-room=208941",
+      "https://ranovsky-park.ru/reservation?tl-room=208943",
+      "https://ranovsky-park.ru/reservation?tl-room=208945",
+      "https://ranovsky-park.ru/reservation?tl-room=208947",
+      "https://ranovsky-park.ru/reservation?tl-room=213171",
+      "https://ranovsky-park.ru/reservation?tl-room=213332",
+      "https://ranovsky-park.ru/reservation?tl-room=217496",
+      "https://ranovsky-park.ru/reservation?tl-room=217498",
+      "https://ranovsky-park.ru/reservation?tl-room=217691"
+    ]
+  },
+  {
+    "source": "https://suleimanpalace.su/rooms",
+    "links": [
+      "https://suleimanpalace.su/booking?room-type=229429",
+      "https://suleimanpalace.su/booking?room-type=282926",
+      "https://suleimanpalace.su/booking?room-type=322959",
+      "https://suleimanpalace.su/booking?room-type=338680",
+      "https://suleimanpalace.su/booking?room-type=338701",
+      "https://suleimanpalace.su/booking?room-type=395",
+      "https://suleimanpalace.su/booking?room-type=396",
+      "https://suleimanpalace.su/booking?room-type=397",
+      "https://suleimanpalace.su/booking?room-type=398",
+      "https://suleimanpalace.su/booking?room-type=399",
+      "https://suleimanpalace.su/booking?room-type=400",
+      "https://suleimanpalace.su/booking?room-type=401"
+    ]
+  },
+  {
+    "source": "https://www.oktyabrskaya63.ru/rooms/",
+    "links": [
+      "https://www.oktyabrskaya63.ru/booking/?room-type=35271",
+      "https://www.oktyabrskaya63.ru/booking/?room-type=36744"
+    ]
+  },
+  {
+    "source": "https://www.zhem.ru/rooms/",
+    "links": [
+      "https://www.zhem.ru/booking/?room-type=10401",
+      "https://www.zhem.ru/booking/?room-type=11257",
+      "https://www.zhem.ru/booking/?room-type=19202",
+      "https://www.zhem.ru/booking/?room-type=2284",
+      "https://www.zhem.ru/booking/?room-type=2285",
+      "https://www.zhem.ru/booking/?room-type=2286",
+      "https://www.zhem.ru/booking/?room-type=30853"
+    ]
+  },
+  {
+    "source": "https://xn----itbbylcljjco0i.xn--p1ai/rooms/",
+    "links": [
+      "https://xn----itbbylcljjco0i.xn--p1ai/booking?room-type=141795",
+      "https://xn----itbbylcljjco0i.xn--p1ai/booking?room-type=141797",
+      "https://xn----itbbylcljjco0i.xn--p1ai/booking?room-type=217615",
+      "https://xn----itbbylcljjco0i.xn--p1ai/booking?room-type=251547",
+      "https://xn----itbbylcljjco0i.xn--p1ai/booking?room-type=309638",
+      "https://xn----itbbylcljjco0i.xn--p1ai/booking?room-type=338036"
+    ]
+  }
+]

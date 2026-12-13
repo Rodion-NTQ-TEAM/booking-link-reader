@@ -47,6 +47,8 @@ function setPair(left,right) {
 el('lost').onclick = () => setPair(base+'&promo-code-plain=WEEKEND&utm_source=email',
   base.replace('nights=3','nights=2')+'&utm_source=newsletter');
 el('tracking').onclick = () => setPair(base+'&utm_source=email',base+'&utm_source=social');
+el('rename').onclick = () => setPair(base+'&be-offer=42&room-type=120',base+'&special-offer=42&room-type=120&room-type=120');
+el('emptyRate').onclick = () => setPair(base+'&be-offer=42',base+'&be-offer=&utm_source=email');
 el('family').onclick = () => setPair(base+'&children=2&children-age=4,9&be-offer=42',base+'&utm_source=email');
 el('dates').onclick = () => {
   const stay = base+'&date='+(new Date().getFullYear()+1)+'-12-30&be-offer=42';
@@ -63,7 +65,7 @@ function drawChange(parent, change) {
   const name = add(row,'div',change.label);
   if (change.group !== 'Адрес') add(name,'code',change.key || '(без имени)');
   const tone = {'Удалено':'error','Добавлено':'info','Изменено':'warning'};
-  add(name,'span',change.status,'badge '+tone[change.status]);
+  add(name,'span',change.status,'badge '+(change.group==='Формат ссылки' ? 'info' : tone[change.status]));
   for (const [i,values] of [change.left,change.right].entries()) {
     const cell = add(row,'div','');
     add(cell,'small',i ? 'Стало' : 'Было');
@@ -78,13 +80,14 @@ function drawChange(parent, change) {
 function drawDifferences(changes) {
   const filters = el('filters');
   const differences = el('differences');
-  const groups = ['Адрес','Бронирование','Метки кампании','Другие параметры'];
+  const groups = ['Адрес','Бронирование','Формат ссылки','Метки кампании','Другие параметры'];
   const sections = [];
   for (const group of groups) {
     const rows = changes.filter(c=>c.group===group);
     if (!rows.length) continue;
     const section = add(differences,'div','');
     add(section,'h3',group);
+    if (group==='Формат ссылки') add(section,'p','Значения этих полей совпадают. Проверьте имена и повторы в модуле отеля.','hint');
     for (const change of rows) drawChange(section,change);
     sections.push({group,section,count:rows.length});
   }
@@ -101,18 +104,18 @@ function drawDifferences(changes) {
 }
 
 function drawRestore(before,after,changes) {
-  if (!changes.some(c=>c.group==='Бронирование' && !c.right.length)) return;
+  if (!changes.some(c=>c.group==='Бронирование' && c.left.some(v=>v.trim()) && !c.right.some(v=>v.trim()))) return;
   const available = recoverable(before,after);
   if (!available.length) {
     const reason = before.address !== after.address ? 'Для переноса должны совпадать сайт и путь.' :
       before.errors.length || after.errors.length ? 'Сначала исправьте ошибки в ссылках.' :
-      'Можно вернуть только однозначные поля без предупреждений, отсутствующие в новой ссылке.';
+      'Можно вернуть только отсутствующие или пустые поля без повторов и конфликтов.';
     add(el('restore'),'p',reason,'hint');
     return;
   }
   const panel = add(el('restore'),'details','');
   add(panel,'summary','Вернуть потерянные поля · '+available.length);
-  add(panel,'p','Выберите, что добавить в копию новой ссылки. Оба исходных адреса останутся без изменений.');
+  add(panel,'p','Выберите, что заполнить в копии новой ссылки. Оба исходных адреса останутся без изменений.');
   const list = add(panel,'div','','choices');
   for (const row of available) {
     const label = add(list,'label','');
@@ -121,6 +124,7 @@ function drawRestore(before,after,changes) {
     check.value = row.key;
     add(label,'span',row.label);
     add(label,'code',row.key);
+    if (after.rows.some(other=>other.key===row.key)) add(label,'span','Заполнить пустое поле','badge info');
   }
   const preview = add(panel,'div','','preview');
   preview.setAttribute('role','status');

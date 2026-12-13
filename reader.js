@@ -135,8 +135,31 @@ function oneEdit(a,b) {
   while (i<a.length && a[i]===b[i]) i++;
   return a.slice(i+Number(a.length>=b.length)) === b.slice(i+Number(b.length>=a.length));
 }
+// Only documented keys participate. A repeated conflicting value stays a booking change.
+function unchangedFields(before,after) {
+  const collect = report => {
+    const values = new Map();
+    for (const {key,value} of report.rows) {
+      if (!fields.has(key)) continue;
+      const label = fields.get(key);
+      if (!values.has(label)) values.set(label,new Set());
+      values.get(label).add(value);
+    }
+    return values;
+  };
+  const unchanged = new Set();
+  const next = collect(after);
+  for (const [label,values] of collect(before)) {
+    const [value] = values;
+    if (values.size===1 && value.trim() && next.get(label)?.size===1 && next.get(label).has(value))
+      unchanged.add(label);
+  }
+  return unchanged;
+}
+
 function compareLinks(before, after) {
   const changes = [];
+  const unchanged = unchangedFields(before,after);
   function compare(group, label, left, right, key = '') {
     if (left.length === right.length && left.every((v,i)=>v === right[i])) return;
     const status = !right.length ? 'Удалено' : !left.length ? 'Добавлено' : 'Изменено';
@@ -158,15 +181,16 @@ function compareLinks(before, after) {
     }
   }
   for (const {row,values} of groups.values()) {
-    const group = row.unknown ? 'Другие параметры' :
+    const group = fields.has(row.key) && unchanged.has(row.label) ? 'Формат ссылки' :
+      row.unknown ? 'Другие параметры' :
       row.key.startsWith('utm_') ? 'Метки кампании' : 'Бронирование';
     compare(group,row.label,values[0],values[1],row.key);
   }
   const priority = [];
   if (after.errors.length) priority.push('Исправьте ошибки в новой ссылке перед отправкой.');
-  const present = report => new Set(report.rows.filter(r=>!r.unknown && r.value.trim()).map(r=>r.label));
+  const present = report => new Set(report.rows.filter(r=>fields.has(r.key) && r.value.trim()).map(r=>r.label));
   const remaining = present(after);
-  const lost = [...present(before)].filter(label=>!remaining.has(label) && label !== 'Метка кампании');
+  const lost = [...present(before)].filter(label=>!remaining.has(label));
   if (lost.length === 1) priority.push('В новой ссылке не заполнено поле «'+lost[0]+'».');
   if (lost.length > 1) priority.push('В новой ссылке нет значений для полей «'+lost.join('», «')+'».');
   const departureChanged = before.departure && after.departure && before.departure !== after.departure;
@@ -174,13 +198,16 @@ function compareLinks(before, after) {
   const title = !changes.length && (before.errors.length || after.errors.length) ? 'Различий не найдено, но есть ошибки' :
     !changes.length ? 'Адрес и параметры запроса совпадают' :
     changes.every(c=>c.group === 'Метки кампании') ? 'Отличаются только UTM-метки' :
+    changes.every(c=>c.group === 'Формат ссылки') ? 'Значения совпадают, отличаются имена или повторы полей' :
+    changes.every(c=>['Метки кампании','Формат ссылки'].includes(c.group)) ? 'Отличаются формат ссылки и UTM-метки' :
     before.address !== after.address ? 'Изменился сайт или путь' :
     changes.some(c=>c.group === 'Бронирование') ? 'Изменились параметры бронирования' :
     before.fragment !== after.fragment ? 'Изменился фрагмент после #' :
     'Есть различия в дополнительных параметрах';
   const lines = new Map();
   for (const change of changes) {
-    const line = change.status+' · '+change.label;
+    const line = change.group === 'Формат ссылки' ? 'Изменена запись поля «'+change.label+'»' : change.status+' · '+change.label;
+    if (change.group === 'Формат ссылки' && lines.has(line)) continue;
     lines.set(line,(lines.get(line) || 0)+1);
   }
   const brief = ['Сравнение ссылок', title, ...priority,
@@ -192,12 +219,14 @@ function compareLinks(before, after) {
 
 function recoverable(before, after) {
   if (before.address !== after.address || before.errors.length || after.errors.length) return [];
-  const taken = new Set(after.rows.map(row=>row.label));
   const counts = new Map();
   for (const row of before.rows) counts.set(row.label,(counts.get(row.label)||0)+1);
-  return before.rows.filter(row=>fields.has(row.key) && !row.severity && row.value.trim() &&
-    counts.get(row.label) === 1 && !taken.has(row.label) &&
-    !after.rows.some(other=>other.key.trim().toLowerCase()===row.key));
+  return before.rows.filter(row=>{
+    if (!fields.has(row.key) || row.severity || !row.value.trim() || counts.get(row.label)!==1) return false;
+    const existing = after.rows.filter(other=>other.label===row.label ||
+      fields.get(other.key.trim().toLowerCase())===row.label);
+    return !existing.length || (existing.length===1 && existing[0].key===row.key && !existing[0].value.trim());
+  });
 }
 
 function restoreLink(before, target, keys) {
@@ -205,17 +234,29 @@ function restoreLink(before, target, keys) {
   const after = readLink(address);
   const chosen = recoverable(before,after).filter(row=>keys.includes(row.key));
   if (!chosen.length || chosen.length !== keys.length)
-    throw Error('Выберите только отсутствующие поля без ошибок и повторов.');
-  const extra = new URLSearchParams(chosen.map(row=>[row.key,row.value]));
-  // Only encode appended fields. Keep the original query and fragment intact.
+    throw Error('Выберите только отсутствующие или пустые поля без ошибок и повторов.');
+  const extra = new Map(chosen.map(row=>[row.key,row.value]));
+  // Encode selected fields only. Preserve unrelated query entries and the fragment.
   const split = address.indexOf('#');
-  const main = split < 0 ? address : address.slice(0,split);
+  let main = split < 0 ? address : address.slice(0,split);
   const hash = address.slice(main.length);
   const queryStart = main.indexOf('?');
+  if (queryStart >= 0) {
+    let index = 0;
+    const parts = main.slice(queryStart+1).split('&').map(part=>{
+      if (!part) return part;
+      const {key} = after.rows[index++];
+      if (!extra.has(key)) return part;
+      const replacement = new URLSearchParams([[key,extra.get(key)]]).toString();
+      extra.delete(key);
+      return replacement;
+    });
+    main = main.slice(0,queryStart+1)+parts.join('&');
+  }
   let separator = '&';
   if (queryStart < 0) separator = '?';
   else if (queryStart === main.length-1 || main.endsWith('&')) separator = '';
-  const url = main+separator+extra.toString()+hash;
+  const url = main+(extra.size ? separator+new URLSearchParams(extra).toString() : '')+hash;
   const report = readLink(url);
   const warnings = report.rows.filter(row=>keys.includes(row.key) && row.severity);
   if (report.errors.length || warnings.length)

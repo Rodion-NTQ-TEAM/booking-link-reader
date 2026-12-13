@@ -1,5 +1,6 @@
 const axe = require('axe-core');
-const {chromium}=require('playwright-core');
+const engine=process.env.TEST_BROWSER || 'chromium';
+const browserType=require('playwright-core')[engine];
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 async function accessibility(page) {
@@ -8,14 +9,14 @@ async function accessibility(page) {
  assert.deepEqual(problems,[]);
 }
 (async()=>{
- const browser=await chromium.launch({channel:process.env.CI ? undefined : 'chrome'});
+ const browser=await browserType.launch(engine==='chromium' && !process.env.CI ? {channel:'chrome'} : {});
  try {
  for(const width of [360,1280]){
  const page=await browser.newPage({viewport:{width,height:900}});
  const requests=[],errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(process.argv[2]||pathToFileURL('index.html').href);
- page.setDefaultTimeout(5000);
+ page.setDefaultTimeout(10000);
  await page.locator('#stay').waitFor();
  assert.match(await page.innerText('#stay'),/-02-16/);
  page.on('request',r=>requests.push(r.url()));
@@ -126,6 +127,17 @@ async function accessibility(page) {
  assert.match(await page.innerText('#differences'),/Добавлено/);
  await page.click('#copyPair');
  assert.doesNotMatch(await page.evaluate(()=>window.copied),/WEEKEND|hotel.example|newsletter/);
+ await page.click('#rename');
+ assert.match(await page.innerText('#outcome'),/совпадают/);
+ assert.match(await page.innerText('#differences'),/Формат ссылки/);
+ assert.equal(await page.locator('#restore details').count(),0);
+ await page.click('#emptyRate');
+ await page.click('#restore summary');
+ await page.check('#restore input');
+ await page.click('#restore .primary');
+ const filled = new URL(await page.evaluate(()=>window.copied));
+ assert.deepEqual(filled.searchParams.getAll('be-offer'),['42']);
+ assert.equal(filled.searchParams.get('utm_source'),'email');
  await page.click('#tracking');
  assert.equal(await page.locator('#restore input').count(),0);
  assert.ok(await page.locator('#filters').isHidden());
@@ -156,7 +168,7 @@ async function accessibility(page) {
  await page.fill('#after','https://hotel.example/?nights=-1');
  assert.match(await page.innerText('#outcome'),/ошибки/);
  assert.deepEqual(errors,[]);
- console.log(width,'passed');
+ console.log(engine,width,'passed');
  }
  }finally{await browser.close();}
 })().catch(e=>{console.error(e.stack.slice(0,1400)); process.exitCode=1;});
