@@ -3,6 +3,17 @@ const assert = require('node:assert/strict');
 const {readLink,compareLinks,recoverable,restoreLink} = require('./reader');
 const parse = query => readLink('https://hotel.example/?'+query,'2026-12-12');
 const diff = (a,b) => compareLinks(parse(a),parse(b));
+test('campaign issues cover missing and conflicting values and stay anonymous',()=>{
+  const rules={min:3,rate:'818181',promo:true,campaign:true,source:true};
+  const url='https://hotel.example/?be-offer=818181&nights=3&promo-code-plain=PRIVATE&utm_source=m&utm_campaign=w';
+  const check=u=>readLink(u,undefined,rules);
+  assert.equal(check(url).violations.length,0);
+  assert.equal(check(url.replace('be-offer','special-offer')).violations.length,0);
+  const report=check('https://hotel.example/?nights=2&utm_source=&be-offer=818181&special-offer=2');
+  assert.equal(report.violations.length,5);
+  assert.doesNotMatch(report.brief,/818181|PRIVATE/);
+  assert.equal(readLink(url).violations.length,0);
+});
 test('checkout cannot exceed four-digit calendar years',()=>{
   const report=parse('date=9999-12-31&nights=1');
   assert.equal(report.departure,undefined);

@@ -5,17 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Booking Link Reader · Проверка ссылки</title>
-<link rel="stylesheet" href="style.css?v=060">
+<link rel="stylesheet" href="style.css?v=100">
 </head>
 <body>
 <main>
-<header><strong><span class="mark" aria-hidden="true"></span>Booking Link Reader</strong><button id="theme">Тёмная тема</button></header>
+<header><strong><span class="mark" aria-hidden="true"></span>Booking Link Reader</strong><div class="bar"><a id="language" href="?lang=en" lang="en">English</a><button id="theme">Тёмная тема</button></div></header>
+<div id="extension" hidden></div>
+<div class="tools">
 <div class="bar modes" role="group" aria-label="Режим работы">
 <button id="singleMode" aria-pressed="true">Одна ссылка</button>
 <button id="compareMode" aria-pressed="false">Сравнить две ссылки</button>
 <button id="batchMode" aria-pressed="false">Список</button>
 <button id="builderMode" aria-pressed="false">Конструктор</button>
 </div>
+<button id="rulesToggle" aria-expanded="false" aria-controls="rulesForm">Правила кампании</button>
+</div>
+<form id="rulesForm" hidden autocomplete="off">
+<h2>Правила кампании</h2>
+<p class="hint">Действуют во всех режимах до отключения или перезагрузки. Нарушения попадут в предупреждения и отчёты.</p>
+<div class="ruleFields">
+<label>Шаблон<select id="template"></select></label>
+<label>Минимум ночей<input type="number" min="1" step="1" id="minStay"></label>
+<label>ID тарифа<input type="text" inputmode="numeric" id="ruleRate" maxlength="24"></label>
+</div>
+<div class="bar ruleChecks">
+<label><input id="needPromo" type="checkbox"> Промокод</label>
+<label><input id="needSource" type="checkbox"> utm_source</label>
+<label><input id="needCampaign" type="checkbox"> utm_campaign</label>
+</div>
+<div class="bar"><button class="primary">Применить</button><button type="button" id="disableRules">Отключить</button></div>
+<div class="bar saveRule">
+<label>Название шаблона<input id="ruleName" type="text" maxlength="50"></label>
+<button type="button" id="saveRule">Сохранить на устройстве</button><button type="button" id="removeRule" disabled>Удалить шаблон</button>
+</div>
+<div role="status" id="ruleNotice"></div>
+</form>
+<div id="rulesActive" hidden></div>
 <div id="single">
 <h1>Проверка ссылки бронирования</h1>
 <form autocomplete="off">
@@ -172,10 +197,13 @@
 </div>
 </div>
 <footer>Разбор выполняется в браузере. Цены, доступность и применение промокода проверяйте в модуле отеля.
-<a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a></footer>
-</main><script src="reader.js?v=040"></script><script src="ui.js?v=040"></script><script src="compare.js?v=060"></script>
-<script src="batch.js?v=050"></script><script src="vendor/fflate-0.8.4.js"></script>
-<script src="reports.js?v=050"></script><script src="workbook.js?v=050"></script>
-<script src="batch-ui.js?v=060"></script>
-<script src="builder.js?v=060"></script><script src="builder-ui.js?v=060"></script>
+<a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a> ·
+<a href="https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/latest" rel="noreferrer">Расширение и офлайн-версия</a></footer>
+</main><script src="locale.js?v=100"></script>
+<script src="reader.js?v=100"></script><script src="ui.js?v=100"></script><script src="compare.js?v=100"></script>
+<script src="batch.js?v=100"></script><script src="vendor/fflate-0.8.4.js"></script>
+<script src="reports.js?v=100"></script><script src="workbook.js?v=100"></script>
+<script src="batch-ui.js?v=100"></script>
+<script src="builder.js?v=100"></script><script src="builder-ui.js?v=100"></script>
+<script src="campaign.js?v=100"></script>
 </body></html>

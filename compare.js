@@ -3,15 +3,6 @@ const comparison = el('comparison');
 const pairNotice = el('pairNotice');
 const base = 'https://hotel.example/booking/?adults=2&nights=3';
 
-function mode(active) {
-  pasteVersion++;
-  if (active!=='builder' && !el('builder').hidden) showDraftCode(false);
-  for (const [id,button] of [['single','singleMode'],['pair','compareMode'],['batch','batchMode'],['builder','builderMode']]) {
-    el(id).hidden=id!==active;
-    el(button).setAttribute('aria-pressed',String(id===active));
-  }
-}
-el('singleMode').onclick = () => mode('single');
 el('compareMode').onclick = () => {
   if (!el('pair').hidden) return;
   mode('pair');
@@ -29,13 +20,13 @@ function hideRestoredAddress() {
   const text = el('restore').querySelector('textarea');
   if (!text) return;
   text.remove();
-  el('restore').querySelector('.reveal').textContent = 'Показать адрес';
+  el('restore').querySelector('.reveal').textContent = tr('Показать адрес');
 }
 function hideSources(hidden) {
   if (hidden) hideRestoredAddress();
   el('sources').hidden = hidden;
   el('hideSources').setAttribute('aria-expanded',String(!hidden));
-  el('hideSources').textContent = hidden ? 'Показать ввод' : 'Скрыть ввод';
+  el('hideSources').textContent = hidden ? tr('Показать ввод') : tr('Скрыть ввод');
 }
 el('hideSources').onclick = () => hideSources(!el('sources').hidden);
 
@@ -64,42 +55,42 @@ el('swap').onclick = () => {
 function drawChange(parent, change) {
   const row = add(parent,'div','','change');
   const name = add(row,'div',change.label);
-  if (change.group !== 'Адрес' && !change.newKey) add(name,'code',change.key || '(без имени)');
-  const tone = {'Удалено':'error','Добавлено':'info','Изменено':'warning'};
-  const format = change.group==='Формат ссылки';
+  if (change.group !== tr('Адрес') && !change.newKey) add(name,'code',change.key || tr('(без имени)'));
+  const tone = {[tr('Удалено')]:'error',[tr('Добавлено')]:'info',[tr('Изменено')]:'warning'};
+  const format = change.group===tr('Формат ссылки');
   const repeat = format && change.left.length && change.right.length && change.left.length!==change.right.length;
-  const status = repeat ? (change.left.length<change.right.length ? 'Добавлен повтор' : 'Убран повтор') : change.status;
+  const status = repeat ? (change.left.length<change.right.length ? tr('Добавлен повтор') : tr('Убран повтор')) : change.status;
   add(name,'span',status,'badge '+(format ? 'info' : tone[change.status]));
   for (const [i,values] of [change.left,change.right].entries()) {
     const cell = add(row,'div','');
-    add(cell,'small',i ? 'Стало' : 'Было');
+    add(cell,'small',i ? tr('Стало') : tr('Было'));
     if (change.newKey) add(cell,'code',i ? change.newKey : change.key);
-    if (!values.length) add(cell,'em','Нет поля');
+    if (!values.length) add(cell,'em',tr('Нет поля'));
     const identical = values.length > 1 && values.every(value=>value===values[0]);
     for (const value of identical ? values.slice(0,1) : values) {
-      if (!value) add(cell,'em','Пустое значение');
+      if (!value) add(cell,'em',tr('Пустое значение'));
       else add(cell,'strong',isPromo(change.key) ? '••••••' : value.replace(/^ +/,s=>'␣'.repeat(s.length)));
     }
-    if (identical) add(cell,'small','Число записей — '+values.length);
+    if (identical) add(cell,'small',tr('Число записей — ')+values.length);
   }
 }
 
 function drawDifferences(changes) {
   const filters = el('filters');
   const differences = el('differences');
-  const groups = ['Адрес','Бронирование','Формат ссылки','Метки кампании','Другие параметры'];
+  const groups = [tr('Адрес'),tr('Бронирование'),tr('Формат ссылки'),tr('Метки кампании'),tr('Другие параметры')];
   const sections = [];
   for (const group of groups) {
     const rows = changes.filter(c=>c.group===group);
     if (!rows.length) continue;
     const section = add(differences,'div','');
     add(section,'h3',group);
-    if (group==='Формат ссылки') add(section,'p','Значения этих полей совпадают. Проверьте имена и повторы в модуле отеля.','hint');
+    if (group===tr('Формат ссылки')) add(section,'p',tr('Значения этих полей совпадают. Проверьте имена и повторы в модуле отеля.'),'hint');
     const limit = 20;
     for (const change of rows.slice(0,limit)) drawChange(section,change);
     if (rows.length > limit) {
       const expandable = add(section,'details','','moreChanges');
-      add(expandable,'summary','Ещё '+(rows.length-limit)+' · '+group);
+      add(expandable,'summary',tr('Ещё ')+(rows.length-limit)+' · '+group);
       expandable.ontoggle = () => {
         if (!expandable.open || expandable.childElementCount>1) return;
         for (const change of rows.slice(limit)) drawChange(expandable,change);
@@ -109,7 +100,7 @@ function drawDifferences(changes) {
   }
   filters.hidden = sections.length < 2;
   if (filters.hidden) return;
-  for (const choice of [{group:'Все',count:changes.length},...sections]) {
+  for (const choice of [{group:tr('Все'),count:changes.length},...sections]) {
     const button = add(filters,'button',choice.group+' · '+choice.count);
     button.setAttribute('aria-pressed',String(!choice.section));
     button.onclick = () => {
@@ -120,18 +111,18 @@ function drawDifferences(changes) {
 }
 
 function drawRestore(before,after,changes) {
-  if (!changes.some(c=>c.group==='Бронирование' && c.left.some(v=>v.trim()) && !c.right.some(v=>v.trim()))) return;
+  if (!changes.some(c=>c.group===tr('Бронирование') && c.left.some(v=>v.trim()) && !c.right.some(v=>v.trim()))) return;
   const available = recoverable(before,after);
   if (!available.length) {
-    const reason = before.address !== after.address ? 'Для переноса должны совпадать сайт и путь.' :
-      before.errors.length || after.errors.length ? 'Сначала исправьте ошибки в ссылках.' :
-      'Можно вернуть только отсутствующие или пустые поля без повторов и конфликтов.';
+    const reason = before.address !== after.address ? tr('Для переноса должны совпадать сайт и путь.') :
+      before.errors.length || after.errors.length ? tr('Сначала исправьте ошибки в ссылках.') :
+      tr('Можно вернуть только отсутствующие или пустые поля без повторов и конфликтов.');
     add(el('restore'),'p',reason,'hint');
     return;
   }
   const panel = add(el('restore'),'details','');
-  add(panel,'summary','Вернуть потерянные поля · '+available.length);
-  add(panel,'p','Выберите, что заполнить в копии новой ссылки. Оба исходных адреса останутся без изменений.');
+  add(panel,'summary',tr('Вернуть потерянные поля · ')+available.length);
+  add(panel,'p',tr('Выберите, что заполнить в копии новой ссылки. Оба исходных адреса останутся без изменений.'));
   const list = add(panel,'div','','choices');
   for (const row of available) {
     const label = add(list,'label','');
@@ -140,7 +131,7 @@ function drawRestore(before,after,changes) {
     check.value = row.key;
     add(label,'span',row.label);
     add(label,'code',row.key);
-    if (after.rows.some(other=>other.key===row.key)) add(label,'span','Заполнить пустое поле','badge info');
+    if (after.rows.some(other=>other.key===row.key)) add(label,'span',tr('Заполнить пустое поле'),'badge info');
   }
   const preview = add(panel,'div','','preview');
   preview.setAttribute('role','status');
@@ -155,16 +146,17 @@ function drawRestore(before,after,changes) {
     let result;
     try { result = restoreLink(before,target,selected); }
     catch (error) { add(preview,'p',error.message,'warning'); return; }
-    const {url,report,remaining} = result;
-    add(preview,'strong','Выбрано полей — '+selected.length);
+    const {url,remaining} = result;
+    const report=reviewLink(url);
+    add(preview,'strong',tr('Выбрано полей — ')+selected.length);
     const labels = [...new Set(remaining.map(c=>c.label))];
-    add(preview,'p',labels.length ? 'Останутся различия — '+labels.join(', ')+'.' : 'После добавления параметры совпадут.');
-    if (report.departure) add(preview,'p','Расчётный выезд — '+report.departure);
+    add(preview,'p',labels.length ? tr('Останутся различия — ')+labels.join(', ')+'.' : tr('После добавления параметры совпадут.'));
+    if (report.departure) add(preview,'p',tr('Расчётный выезд — ')+report.departure);
     for (const note of report.notes) add(preview,'p',note,'hint');
     const promo = report.rows.some(row=>isPromo(row.key));
-    if (promo) add(preview,'p','Полная ссылка содержит промокод.','warning');
-    const copy = add(actions,'button','Скопировать новую ссылку','primary');
-    const reveal = add(actions,'button','Показать адрес','reveal');
+    if (promo) add(preview,'p',tr('Полная ссылка содержит промокод.'),'warning');
+    const copy = add(actions,'button',tr('Скопировать новую ссылку'),'primary');
+    const reveal = add(actions,'button',tr('Показать адрес'),'reveal');
     reveal.onclick = () => {
       const current = actions.querySelector('textarea');
       if (current) { hideRestoredAddress(); return; }
@@ -172,17 +164,17 @@ function drawRestore(before,after,changes) {
       text.readOnly = true;
       text.value = url;
       text.rows = 3;
-      text.setAttribute('aria-label','Новая ссылка с выбранными полями');
-      reveal.textContent = 'Скрыть адрес';
+      text.setAttribute('aria-label',tr('Новая ссылка с выбранными полями'));
+      reveal.textContent = tr('Скрыть адрес');
       text.focus();
       text.select();
     };
     copy.onclick = async () => {
       try {
         await navigator.clipboard.writeText(url);
-        if (copy.isConnected) copy.textContent = 'Ссылка скопирована';
+        if (copy.isConnected) copy.textContent = tr('Ссылка скопирована');
       } catch {
-        if (copy.isConnected) copy.textContent = 'Буфер недоступен. Покажите адрес и скопируйте вручную.';
+        if (copy.isConnected) copy.textContent = tr('Буфер недоступен. Покажите адрес и скопируйте вручную.');
       }
     };
   };
@@ -197,10 +189,10 @@ function renderPair(submit=false) {
   el('pairBrief').hidden = true;
   const reports = [];
   for (const [i,field] of sources.entries()) {
-    const title = i ? 'Новая ссылка' : 'Исходная ссылка';
+    const title = i ? tr('Новая ссылка') : tr('Исходная ссылка');
     try {
-      if (!field.value.trim()) throw Error('Вставьте адрес для сравнения.');
-      reports.push(readLink(field.value));
+      if (!field.value.trim()) throw Error(tr('Вставьте адрес для сравнения.'));
+      reports.push(reviewLink(field.value));
     } catch (error) {
       if (submit || field.value.trim()) pairNotice.textContent = title+' — '+error.message;
       if (submit) { hideSources(false); field.focus(); }
@@ -209,15 +201,15 @@ function renderPair(submit=false) {
   }
   const {changes,title,brief,priority} = compareLinks(...reports);
   el('outcome').textContent = title;
-  el('counts').textContent = 'Различий — '+changes.length;
+  el('counts').textContent = tr('Различий — ')+changes.length;
   for (const message of priority) add(el('priority'),'p',message,'warning');
   drawRestore(...reports,changes);
   drawDifferences(changes);
   const checks = el('checks');
   for (const [i,report] of reports.entries()) {
     const box = add(checks,'div','');
-    add(box,'strong',i ? 'Новая ссылка' : 'Исходная ссылка');
-    if (reports.some(r=>r.departure)) add(box,'p','Расчётный выезд — '+(report.departure || 'нет расчёта'));
+    add(box,'strong',i ? tr('Новая ссылка') : tr('Исходная ссылка'));
+    if (reports.some(r=>r.departure)) add(box,'p',tr('Расчётный выезд — ')+(report.departure || tr('нет расчёта')));
     add(box,'p',report.verdict);
     for (const note of report.notes) add(box,'p',note,'hint');
   }
@@ -234,13 +226,13 @@ el('copyPair').onclick = async () => {
     await navigator.clipboard.writeText(text);
     if (comparison.hidden || brief.value !== text) return;
     brief.hidden = true;
-    el('copyStatus').textContent = 'Сводка скопирована без адресов и значений.';
+    el('copyStatus').textContent = tr('Сводка скопирована без адресов и значений.');
   } catch {
     if (comparison.hidden || brief.value !== text) return;
     brief.hidden = false;
     brief.focus();
     brief.select();
-    el('copyStatus').textContent = 'Скопируйте выделенную сводку вручную.';
+    el('copyStatus').textContent = tr('Скопируйте выделенную сводку вручную.');
   }
 };
 if (location.hash === '#compare') el('compareMode').click();

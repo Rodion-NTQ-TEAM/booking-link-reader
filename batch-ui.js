@@ -1,5 +1,5 @@
 const bulk=el('bulk'), batchNotice=el('batchNotice');
-const labels={all:'Всего',error:'Ошибки',warning:'Проверить',ok:'Без замечаний',duplicate:'Повторы'};
+const labels={all:tr('Всего'),error:tr('Ошибки'),warning:tr('Проверить'),ok:tr('Без замечаний'),duplicate:tr('Повторы')};
 const pageSize=25;
 let revision=0, uploaded=null, table=null, results=[], filtered=[], pageIndex=0;
 el('batchMode').onclick=()=>mode('batch');
@@ -7,7 +7,7 @@ function hideBatchInput(hidden) {
   bulk.hidden=hidden;
   bulk.labels[0].hidden=hidden;
   el('hideBatch').setAttribute('aria-expanded',String(!hidden));
-  el('hideBatch').textContent=hidden ? 'Показать ввод' : 'Скрыть ввод';
+  el('hideBatch').textContent=hidden ? tr('Показать ввод') : tr('Скрыть ввод');
 }
 el('hideBatch').onclick=()=>hideBatchInput(!bulk.hidden);
 
@@ -88,13 +88,13 @@ el('csv').onchange=async()=>{
   resetList();
   const id=revision;
   try {
-    if (file.size>fileLimit) throw Error('Файл больше 5 МБ. Разделите его на части.');
+    if (file.size>fileLimit) throw Error(tr('Файл больше 5 МБ. Разделите его на части.'));
     const buffer=await file.arrayBuffer();
     if (id!==revision) return;
     let text;
     try { text=new TextDecoder('utf-8',{fatal:true}).decode(buffer); }
-    catch { throw Error('Сохраните файл в кодировке UTF-8.'); }
-    if (text.includes('\0')) throw Error('Выберите текстовый CSV, TSV или TXT в UTF-8.');
+    catch { throw Error(tr('Сохраните файл в кодировке UTF-8.')); }
+    if (text.includes('\0')) throw Error(tr('Выберите текстовый CSV, TSV или TXT в UTF-8.'));
     uploaded={text,plain:/\.txt$/i.test(file.name)};
     if (/\.tsv$/i.test(file.name)) el('delimiter').value='tab';
     hideBatchInput(true);
@@ -102,7 +102,7 @@ el('csv').onchange=async()=>{
     el('fileName').textContent=file.name;
     el('delimiter').parentElement.hidden=uploaded.plain;
     prepare();
-    batchNotice.textContent='Строк с данными — '+(table.rows.length-Number(table.header))+'. Проверьте столбец и нажмите «Проверить список».';
+    batchNotice.textContent=tr('Строк с данными — ')+(table.rows.length-Number(table.header))+tr('. Проверьте столбец и нажмите «Проверить список».');
   } catch(error) { if (id===revision) batchNotice.textContent=error.message; }
 };
 
@@ -110,18 +110,18 @@ function renderPage() {
   const from=pageIndex*pageSize;
   const entries=el('entries');
   entries.replaceChildren();
-  el('range').textContent=filtered.length ? 'Показано '+(from+1)+'–'+Math.min(filtered.length,from+pageSize)+' из '+filtered.length : 'Нет строк с таким результатом.';
+  el('range').textContent=filtered.length ? tr('Показано ')+(from+1)+'–'+Math.min(filtered.length,from+pageSize)+tr(' из ')+filtered.length : tr('Нет строк с таким результатом.');
   for (const item of filtered.slice(from,from+pageSize)) {
     const row=add(entries,'div','','batchRow');
     add(row,'span','№ '+item.line,'hint');
     const body=add(row,'div','');
     if (item.site!=='—') add(body,'strong',item.site);
     add(body,'div',item.message);
-    if (item.duplicate) add(body,'small','Повтор строки '+item.duplicate,'hint');
-    add(row,'span',item.status==='error' ? 'Ошибка' : labels[item.status],item.status+' badge');
+    if (item.duplicate) add(body,'small',tr('Повтор строки ')+item.duplicate,'hint');
+    add(row,'span',item.status==='error' ? tr('Ошибка') : labels[item.status],item.status+' badge');
     if (item.url) {
-      const open=add(row,'button','Разобрать');
-      open.setAttribute('aria-label','Разобрать строку '+item.line);
+      const open=add(row,'button',tr('Разобрать'));
+      open.setAttribute('aria-label',tr('Разобрать строку ')+item.line);
       open.onclick=()=>{
         mode('single');
         masked=true;
@@ -149,7 +149,7 @@ function refreshAnalytics() {
   el('exportStatus').textContent='';
   el('supportText').hidden=true;
   el('supportText').value='';
-  el('exportTitle').textContent='Строк в отчёте — '+filtered.length;
+  el('exportTitle').textContent=tr('Строк в отчёте — ')+filtered.length;
   for (const id of ['saveExcel','saveCsv','copySupport']) el(id).disabled=!filtered.length;
   el('insights').hidden=!filtered.length;
   if (!el('insights').open || !filtered.length) return;
@@ -157,14 +157,14 @@ function refreshAnalytics() {
   for (const sheet of sheets.slice(2)) {
     const block=add(box,'div','','groupStats');
     add(block,'h3',sheet.name+' · '+sheet.rows.length);
-    if (!sheet.rows.length) add(block,'p','Замечаний нет');
+    if (!sheet.rows.length) add(block,'p',tr('Замечаний нет'));
     for (const [name,n,errors,warnings] of sheet.rows.slice(0,5)) {
       const line=add(block,'div','','statLine');
       add(line,'span',name);
       add(line,'strong',String(n));
-      if (errors!==undefined) add(line,'small','Ошибки — '+errors+' · Проверить — '+warnings,'hint');
+      if (errors!==undefined) add(line,'small',tr('Ошибки — ')+errors+tr(' · Проверить — ')+warnings,'hint');
     }
-    if (sheet.rows.length>5) add(block,'small','Показаны первые 5. Полная таблица есть в Excel.','hint');
+    if (sheet.rows.length>5) add(block,'small',tr('Показаны первые 5. Полная таблица есть в Excel.'),'hint');
   }
 }
 el('insights').ontoggle=refreshAnalytics;
@@ -180,7 +180,7 @@ function downloadReport(excel) {
     link.download='booking-report'+(excel?'.xlsx':'.csv');
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-    notice.textContent='Подготовлен '+(excel?'Excel':'CSV')+' · строк — '+filtered.length+'.';
+    notice.textContent=tr('Подготовлен ')+(excel?'Excel':'CSV')+tr(' · строк — ')+filtered.length+'.';
   } catch(error) { notice.textContent=error.message; }
 }
 el('saveExcel').onclick=()=>downloadReport(true);
@@ -192,18 +192,19 @@ el('copySupport').onclick=async()=>{
   field.hidden=false;
   try {
     await navigator.clipboard.writeText(text);
-    if (field.value===text) el('exportStatus').textContent='Сводка скопирована.';
+    if (field.value===text) el('exportStatus').textContent=tr('Сводка скопирована.');
   } catch {
     if (field.value!==text) return;
     field.focus();
     field.select();
-    el('exportStatus').textContent='Скопируйте выделенную сводку вручную.';
+    el('exportStatus').textContent=tr('Скопируйте выделенную сводку вручную.');
   }
 };
 function showBatch() {
   const totals=el('totals');
-  for (const [key,label] of Object.entries(labels)) {
-    const rows=key==='all' ? results : results.filter(r=>key==='duplicate' ? r.duplicate : r.status===key);
+  const filters=activeRules ? {...labels,rules:tr('Нарушения')} : labels;
+  for (const [key,label] of Object.entries(filters)) {
+    const rows=key==='all' ? results : results.filter(r=>key==='duplicate' ? r.duplicate : key==='rules' ? r.ruleCount : r.status===key);
     const button=add(totals,'button','');
     add(button,'strong',String(rows.length));
     add(button,'span',label);
@@ -231,15 +232,15 @@ async function runBatch() {
     el('runBatch').disabled=true;
     let start=performance.now();
     for (const row of rows) {
-      results.push(checkEntry(row,seen));
+      results.push(checkEntry(row,seen,activeRules));
       if (performance.now()-start>14) {
-        batchNotice.textContent='Проверено '+results.length+' из '+rows.length;
+        batchNotice.textContent=tr('Проверено ')+results.length+tr(' из ')+rows.length;
         await new Promise(resolve=>setTimeout(resolve,0));
         if (revision!==id) return;
         start=performance.now();
       }
     }
-    batchNotice.textContent='Проверено строк — '+results.length+'. Повторы учтены в общих результатах.';
+    batchNotice.textContent=tr('Проверено строк — ')+results.length+tr('. Повторы учтены в общих результатах.');
     showBatch();
   } catch(error) { batchNotice.textContent=error.message; }
   finally { if (revision===id) el('runBatch').disabled=false; }

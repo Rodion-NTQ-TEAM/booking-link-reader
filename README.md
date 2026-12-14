@@ -1,10 +1,45 @@
 # Booking Link Reader
 
-[Открыть демо](https://rodion-ntq-team.github.io/booking-link-reader/) · [Мобильный экран](demo-360.png) · [English](#english)
+[Открыть приложение](https://rodion-ntq-team.github.io/booking-link-reader/) · [Скачать v1.0.0](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/tag/v1.0.0) · [Мобильный экран](demo-360.png) · [English](#english)
 
-Проверка ссылки из гостиничной рассылки до отправки гостям. Вставьте адрес, проверьте параметры проживания и откройте исходное предложение в модуле отеля, чтобы подтвердить цену и доступность. Независимый проект без доступа к аккаунтам TravelLine.
+Booking Link Reader помогает маркетологу отеля проверить рассылку перед отправкой. Если в готовом письме потерялся промокод, изменился тариф или сократился срок проживания, приложение покажет, где именно различаются ссылки. Проверка выполняется в браузере без загрузки гостевых адресов на сервер.
+
+Независимый проект без доступа к аккаунтам TravelLine. Цену, наличие мест и действие скидки нужно подтвердить в модуле отеля.
+
+## Демонстрация за минуту
+
+1. Откройте [сравнение](https://rodion-ntq-team.github.io/booking-link-reader/#compare) и выберите «Пропал промокод». В отчёте видно, какие поля исчезли из письма.
+2. Раскройте «Вернуть потерянные поля» и отметьте промокод. Проверьте копию ссылки. Исходные адреса останутся без изменений.
+3. Откройте [пример рассылки](https://rodion-ntq-team.github.io/booking-link-reader/#batch), нажмите «Правила кампании», выберите «Проморассылка» и примените шаблон. В разделе «Нарушения» останутся только строки, в которых нарушены выбранные условия.
+4. Скачайте Excel для разбора ошибок или скопируйте обезличенную сводку для поддержки. Все демонстрационные адреса используют домены .example.
 
 ![Пример отчёта](demo-1280.png)
+
+## Правила кампании
+
+[Панель на компьютере](rules-1280.png) · [На телефоне](rules-360.png)
+
+| Шаблон | Что проверяет |
+|---|---|
+| Проморассылка | Есть промокод, utm_source и utm_campaign |
+| Длинные выходные | От трёх ночей, есть utm_campaign |
+| Реклама | Заполнены utm_source и utm_campaign |
+| Свои условия | Минимум ночей, точный ID тарифа и любые из трёх обязательных полей |
+
+Правила действуют в разборе одной ссылки, сравнении, списке и конструкторе. Тариф проверяется по be-offer и special-offer. Если указано несколько значений, каждое должно соответствовать правилу. Предупреждения попадут в отчёт, ссылку можно будет скопировать.
+
+«Сохранить на устройстве» записывает имя шаблона и условия в хранилище браузера. Вместо значения промокода сохраняется только требование его наличия. «Применить» включает проверку до отключения или перезагрузки. Переключение языка перезагружает страницу, поэтому перед ним скопируйте нужные черновики.
+
+## Офлайн-версия и расширение
+
+Скачайте архив из [релиза](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/tag/v1.0.0) и распакуйте целиком. В каждом архиве есть инструкция [INSTALL.txt](INSTALL.txt). Контрольные суммы обоих файлов находятся в SHA256SUMS.txt.
+
+* **Офлайн**. В папке booking-link-reader-offline откройте index.html в браузере. Для проверки интернет не требуется.
+* **Расширение Chromium**. Откройте chrome://extensions, включите режим разработчика, нажмите «Загрузить распакованное расширение» и выберите папку с manifest.json из архива booking-link-reader-extension. Оставьте папку на диске. Это установка вручную.
+
+На странице отеля нажмите значок расширения. В отдельной вкладке откроется локальный разбор адреса. Для сравнения с письмом выберите «Сравнить с текущей». Если адрес содержит промокод, расширение предупредит о показе полного адреса. Чтобы собрать ссылки из документа, отдельно нажмите «Проверить ссылки на странице».
+
+Расширение запрашивает activeTab и scripting. Оно читает обычные HTTP(S)-ссылки основного документа с известными параметрами бронирования, максимум 1 000 ссылок и 5 МБ. Оно не переходит по найденным адресам, не читает содержимое фреймов и не нажимает кнопки бронирования. После смены адреса исходной вкладки снова нажмите значок расширения.
 
 ## Конструктор ссылок
 
@@ -126,10 +161,22 @@ reader.js преобразует URL в список полей, ошибки и
 
 Для проверки интерфейса установите Chrome, выполните **npm ci** и **npm run browser** из каталога проекта. Тесты Playwright и axe-core запускаются на ширине 360 и 1280 пикселей. Для дополнительных движков выполните **npx playwright-core install firefox webkit** и задайте переменную окружения TEST_BROWSER равной firefox или webkit. Для запуска самого приложения зависимости не нужны.
 
+### Проверка сборки
+
+Для сборки архивов выполните **npm run build**. Скрипт проверяет версию манифеста, распаковывает оба архива и сравнивает содержимое с исходными файлами. Готовые файлы и контрольные суммы появятся в dist/.
+
+После **npm ci** и **npx playwright-core install chromium** выполните **npm run extension**. Тест запускает собранное расширение в отдельном профиле Chromium на локальной странице. Команда **npm run browser -- dist/offline/index.html** проверяет распакованное приложение. В профиле пользователя ничего не устанавливается.
+
 ## English
 
-[Live demo](https://rodion-ntq-team.github.io/booking-link-reader/) · [Mobile screenshot](demo-360.png)
+[Live app](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en) · [Compare links](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#compare) · [Try a batch](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#batch) · [Download](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/tag/v1.0.0)
 
-Inspect a hotel booking URL before sending a campaign. Paste a link or select a sample to see dates, guest counts, room and rate IDs, promo codes and tracking tags. The Russian-language interface flags conflicting values, malformed encoding, impossible dates and likely typos. Check prices and availability with the hotel. This is an independent browser tool.
+Check hotel booking links before sending a campaign. Compare the hotel’s original link with an email, restore missing values in a copy, or [build a guest link](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#builder). Review the rate, dates, guest counts and estimated check-out. Confirm prices, availability and discounts in the hotel’s booking engine. This independent tool has no access to TravelLine accounts.
 
-Open index.html locally. Clipboard access may require HTTPS or localhost. Optional history stores up to ten complete URLs on this device. New links containing promo-code-plain are skipped. Older entries may still contain codes. Turning history off clears the list. Run **npm test** on Node 22 to verify parsing and 10,000 generated campaigns. With Chrome and **npm ci**, run **npm run stress** for the offline workload.
+In Batch, paste a list or import a UTF-8 CSV, TSV or TXT file up to 5 MB and 10,000 rows. Apply Campaign rules to check the minimum stay, expected rate ID, promo code presence and UTM tags. Filter by Violations to export just the affected rows to CSV or Excel. Reports omit names by default. The support summary always omits URLs, names and parameter values.
+
+Choose English before editing. Switching languages reloads the app. Rules apply across all four modes until disabled or reloaded. Save named templates locally to reuse them.
+
+To use the offline ZIP, extract it and open index.html. To install the Chromium extension, extract the extension ZIP, enable Developer mode at chrome://extensions and choose Load unpacked. Select the folder containing manifest.json. Click the extension icon on a hotel page to review the current URL. Click Check links on page to inspect up to 1,000 booking links in the main document without visiting them.
+
+Clipboard access may require HTTPS or localhost. Optional history stores up to ten complete URLs on this device. New links containing promo-code-plain are skipped. Older entries may still contain codes. Turning history off clears the list. Run **npm ci**, **npm test** and **npm run build** on Node 22. With Chrome installed, run **npm run browser** and **npm run stress**. For the extension, run **npx playwright-core install chromium** and **npm run extension**.

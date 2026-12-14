@@ -1,0 +1,31 @@
+Booking Link Reader 1.0.0
+https://github.com/Rodion-NTQ-TEAM/booking-link-reader
+
+Распакуйте архив полностью.
+
+Офлайн-версия
+Откройте index.html в браузере. Если буфер обмена недоступен, выделите и скопируйте текст вручную.
+
+Расширение для Chromium
+1. Откройте chrome://extensions и включите режим разработчика.
+2. Нажмите «Загрузить распакованное расширение» и выберите папку с manifest.json. Оставьте её на диске.
+3. Откройте страницу отеля и нажмите на значок Booking Link Reader.
+4. Для проверки обычных ссылок на странице нажмите «Проверить ссылки на странице».
+
+Проверка выполняется на устройстве. Полный адрес может содержать промокод.
+Подтвердите цену, наличие мест и скидку в модуле отеля.
+
+English
+Extract the entire archive. Choose English at the top of the app.
+
+Offline app
+Open index.html in your browser. If clipboard access is unavailable, select the text and copy it manually.
+
+Chromium extension
+1. Open chrome://extensions and enable Developer mode.
+2. Choose Load unpacked and select the folder containing manifest.json. Keep the folder on disk.
+3. Visit a hotel page and click the Booking Link Reader icon.
+4. Select Check links on page to inspect standard links on the page.
+
+Checks run locally. A full URL can include a promo code.
+Confirm prices, availability and discounts in the hotel’s booking engine.

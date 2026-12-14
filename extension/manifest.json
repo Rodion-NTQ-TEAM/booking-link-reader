@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Booking Link Reader",
+  "version": "1.0.0",
+  "description": "Review booking parameters locally, compare links and check the current page on demand.",
+  "icons": {"16":"icon16.png","48":"icon48.png","128":"icon128.png"},
+  "permissions": ["activeTab","scripting"],
+  "background": {"service_worker":"worker.js"},
+  "action": {"default_title":"Booking Link Reader"}
+}

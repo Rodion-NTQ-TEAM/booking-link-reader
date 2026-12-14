@@ -4,6 +4,12 @@ const {importRows,batchEntries,checkEntry}=require('./batch');
 const link='https://hotel.example/?children=2&children-age=4,9';
 const parse=(text,delimiter)=>batchEntries(importRows(text,delimiter));
 const check=(url)=>checkEntry({url,line:1},new Map());
+test('batch rules are included in reports without leaking values',()=>{
+  const item=checkEntry({line:1,url:link},new Map(),{rate:'9876543',min:5});
+  assert.equal(item.status,'warning');
+  assert.equal(item.ruleCount,2);
+  assert.ok(item.notes.every(note=>!note.includes('9876543')));
+});
 test('downloadable example matches the demo counts',()=>{
   const rows=parse(require('node:fs').readFileSync(require.resolve('./example.csv'),'utf8'));
   const seen=new Map();

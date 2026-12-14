@@ -1,16 +1,17 @@
+if (typeof module!=='undefined') var tr=require('./locale').tr;
 const fields = new Map([
-  ['date','Дата заезда'], ['arrival-date-offset','Сдвиг заезда, дней'],
-  ['arrival-day-of-week','День недели заезда'], ['nights','Ночей'],
-  ['adults','Взрослых'], ['children','Детей'], ['children-age','Возраст детей'],
-  ['be-offer','Тариф'], ['special-offer','Тариф'], ['be-room','Категория номера'],
-  ['room-type','Категория номера'], ['promo-code-plain','Промокод']
+  ['date',tr('Дата заезда')], ['arrival-date-offset',tr('Сдвиг заезда, дней')],
+  ['arrival-day-of-week',tr('День недели заезда')], ['nights',tr('Ночей')],
+  ['adults',tr('Взрослых')], ['children',tr('Детей')], ['children-age',tr('Возраст детей')],
+  ['be-offer',tr('Тариф')], ['special-offer',tr('Тариф')], ['be-room',tr('Категория номера')],
+  ['room-type',tr('Категория номера')], ['promo-code-plain',tr('Промокод')]
 ]);
 
 const examples = [
-  ['Семейный заезд','date='+(new Date().getFullYear()+1)+'-02-13&nights=3&adults=2&children=2&children-age=4,9&room-type=120&special-offer=42'],
-  ['Промоакция','be-offer=42&arrival-date-offset=%2B2&nights=3&promo-code-plain=WEEKEND&utm_source=email'],
-  ['Потерянный плюс','be-offer=42&arrival-date-offset=+2'],
-  ['Два тарифа','be-offer=42&special-offer=81']
+  [tr('Семейный заезд'),'date='+(new Date().getFullYear()+1)+'-02-13&nights=3&adults=2&children=2&children-age=4,9&room-type=120&special-offer=42'],
+  [tr('Промоакция'),'be-offer=42&arrival-date-offset=%2B2&nights=3&promo-code-plain=WEEKEND&utm_source=email'],
+  [tr('Потерянный плюс'),'be-offer=42&arrival-date-offset=+2'],
+  [tr('Два тарифа'),'be-offer=42&special-offer=81']
 ].map(([label, query]) => ({label,url:'https://hotel.example/booking/?'+query}));
 
 function localDate() {
@@ -23,15 +24,31 @@ function isPromo(key) {
 }
 
 const MAX_LINK_LENGTH = 65536;
-function readLink(input, today = localDate()) {
-  if (typeof input !== 'string') throw Error('Введите ссылку текстом.');
-  if (input.length > MAX_LINK_LENGTH) throw Error('Ссылка слишком длинная. Допустимо до 65 536 символов.');
+function campaignIssues(rows,rules) {
+  if (!rules) return [];
+  const issues=[];
+  function requireField(keys,valid,message) {
+    const matches=rows.filter(row=>keys.includes(row.key));
+    if (!matches.length || !matches.every(row=>valid(row.value))) issues.push({keys,message});
+  }
+  const present=value=>!!value.trim();
+  if (rules.promo) requireField(['promo-code-plain'],present,tr('Кампания · Нужен промокод.'));
+  if (rules.rate) requireField(['be-offer','special-offer'],v=>v===rules.rate,tr('Кампания · Укажите тариф из шаблона.'));
+  if (rules.min) requireField(['nights'],v=>/^\d+$/.test(v) && Number.isSafeInteger(+v) && +v>=rules.min,tr('Кампания · Проверьте минимальное число ночей.'));
+  if (rules.source) requireField(['utm_source'],present,tr('Кампания · Нужна метка utm_source.'));
+  if (rules.campaign) requireField(['utm_campaign'],present,tr('Кампания · Нужна метка utm_campaign.'));
+  return issues;
+}
+
+function readLink(input, today = localDate(), rules=null) {
+  if (typeof input !== 'string') throw Error(tr('Введите ссылку текстом.'));
+  if (input.length > MAX_LINK_LENGTH) throw Error(tr('Ссылка слишком длинная. Допустимо до 65 536 символов.'));
   let url;
-  try { url = new URL(input.trim()); } catch { throw Error('Введите полный адрес, начиная с https:// или http://.'); }
+  try { url = new URL(input.trim()); } catch { throw Error(tr('Введите полный адрес, начиная с https:// или http://.')); }
   if (!['https:','http:'].includes(url.protocol) || url.username || url.password)
-    throw Error('Нужна HTTP(S)-ссылка без логина и пароля в адресе.');
+    throw Error(tr('Нужна HTTP(S)-ссылка без логина и пароля в адресе.'));
   if (!/^https?:\/\/[^/\\]/i.test(input.trim()) || /[\r\n\t]/.test(input.trim()) || input.split(/[?#]/,1)[0].includes('\\'))
-    throw Error('Введите одну ссылку с протоколом http:// или https://.');
+    throw Error(tr('Введите одну ссылку с протоколом http:// или https://.'));
   const rows = [], warnings = [], errors = [], values = new Map();
   const seen = new Map(), repeated = new Set();
   const diagnostics = new Set(), severity = new Map();
@@ -43,90 +60,92 @@ function readLink(input, today = localDate()) {
   }
   let validDate = false;
   try { decodeURIComponent(url.search); }
-  catch { issue(errors, [], 'Повреждённая кодировка. Скопируйте исходную ссылку заново, часть текста могла потеряться.'); }
+  catch { issue(errors, [], tr('Повреждённая кодировка. Скопируйте исходную ссылку заново, часть текста могла потеряться.')); }
   for (const [key,value] of url.searchParams) {
-    if (rows.length >= 250) throw Error('Слишком много параметров. Допустимо до 250 полей.');
+    if (rows.length >= 250) throw Error(tr('Слишком много параметров. Допустимо до 250 полей.'));
     if (seen.has(key) && !repeated.has(key)) {
       repeated.add(key);
       if (seen.get(key) === value || !fields.has(key))
-        issue(warnings, [key], 'Удалите ненужные повторы параметров.', 'Параметр «'+key+'» повторяется. Проверьте, нужен ли повтор.');
+        issue(warnings, [key], tr('Удалите ненужные повторы параметров.'), tr('Параметр «')+key+tr('» повторяется. Проверьте, нужен ли повтор.'));
     }
     seen.set(key,value);
     if (key.startsWith('utm_') && !value.trim())
-      issue(warnings, [key], 'Заполните пустую метку кампании.', 'Заполните метку '+key+' или удалите её из ссылки.');
-    const label = fields.get(key) ?? (key === 'tl-room' ? 'Категория номера' : null);
+      issue(warnings, [key], tr('Заполните пустую метку кампании.'), tr('Заполните метку ')+key+tr(' или удалите её из ссылки.'));
+    const label = fields.get(key) ?? (key === 'tl-room' ? tr('Категория номера') : null);
     const unknown = !label && !key.startsWith('utm_');
-    const row = {key,value,label:label ?? (unknown ? 'Неизвестный параметр' : 'Метка кампании'),unknown};
+    const row = {key,value,label:label ?? (unknown ? tr('Неизвестный параметр') : tr('Метка кампании')),unknown};
     rows.push(row);
     if (!label) {
       if (unknown && key.length <= 24) {
         const suggestion = [...fields.keys()].find(name => oneEdit(key.toLowerCase(),name));
-        if (suggestion) issue(warnings, [key], 'Проверьте написание имени параметра.', 'Возможно, опечатка в «'+key+'». Проверьте имя «'+suggestion+'» в исходной ссылке.');
+        if (suggestion) issue(warnings, [key], tr('Проверьте написание имени параметра.'), tr('Возможно, опечатка в «')+key+tr('». Проверьте имя «')+suggestion+tr('» в исходной ссылке.'));
       }
       continue;
     }
-    if (key === 'tl-room') issue(warnings, [key], 'tl-room встречается у Ranovsky Park. Проверьте выбор категории в модуле отеля.');
+    if (key === 'tl-room') issue(warnings, [key], tr('tl-room встречается у Ranovsky Park. Проверьте выбор категории в модуле отеля.'));
     if (!values.has(label)) values.set(label,new Set());
     values.get(label).add(value);
     if (value.trim() === '') {
-      issue(warnings, [key], 'Пустое значение: ' + key + '. Заполните поле или уберите параметр.');
+      issue(warnings, [key], tr('Пустое значение: ') + key + tr('. Заполните поле или уберите параметр.'));
       continue;
     }
     if (['nights','adults','children'].includes(key) && (!/^\d+$/.test(value) ||
         !Number.isSafeInteger(Number(value)) || (key !== 'children' && Number(value) === 0)))
-      issue(errors, [key], key + ': укажите целое число от ' + (key === 'children' ? '0' : '1') + '. Сейчас количество нельзя использовать в расчёте.');
+      issue(errors, [key], key + tr(': укажите целое число от ') + (key === 'children' ? '0' : '1') + tr('. Сейчас количество нельзя использовать в расчёте.'));
     if (key === 'children-age' && !/^\d+(,\d+)*$/.test(value))
-      issue(errors, [key], 'Возраст детей укажите целыми числами через запятую, например 4,9.');
+      issue(errors, [key], tr('Возраст детей укажите целыми числами через запятую, например 4,9.'));
     if (key === 'arrival-day-of-week')
-      issue(warnings, [key], 'Сверьте день недели заезда в модуле отеля. Формат arrival-day-of-week не проверен.');
+      issue(warnings, [key], tr('Сверьте день недели заезда в модуле отеля. Формат arrival-day-of-week не проверен.'));
     if (key === 'date') {
       const date = new Date(value+'T00:00:00Z');
       if (!/^\d{4}-\d\d-\d\d$/.test(value) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==value)
-        issue(errors, [key], 'Дата заезда некорректна. Проверьте календарь и формат ГГГГ-ММ-ДД.');
+        issue(errors, [key], tr('Дата заезда некорректна. Проверьте календарь и формат ГГГГ-ММ-ДД.'));
       else {
         validDate = true;
-        if (value < today) issue(warnings, [key], 'Дата заезда уже прошла по календарю устройства. Обновите дату перед отправкой.');
+        if (value < today) issue(warnings, [key], tr('Дата заезда уже прошла по календарю устройства. Обновите дату перед отправкой.'));
       }
     }
     if (key === 'arrival-date-offset' && !/^[+-]?\d+$/.test(value)) {
-      if (/^ \d+$/.test(value)) issue(warnings, [key], 'Замените плюс перед смещением на %2B.', 'Перед числом получился пробел. Используйте arrival-date-offset=%2B'+value.trim()+'.');
-      else issue(warnings, [key], 'Проверьте смещение заезда. Для заезда через два дня используйте arrival-date-offset=%2B2.');
+      if (/^ \d+$/.test(value)) issue(warnings, [key], tr('Замените плюс перед смещением на %2B.'), tr('Перед числом получился пробел. Используйте arrival-date-offset=%2B')+value.trim()+'.');
+      else issue(warnings, [key], tr('Проверьте смещение заезда. Для заезда через два дня используйте arrival-date-offset=%2B2.'));
     }
   }
   for (const [label,distinct] of values)
-    if (distinct.size > 1) issue(warnings, rows.filter(r=>r.label===label).map(r=>r.key), 'Устраните противоречие в поле «'+label+'».', 'Разные значения для поля «' + label + '». Оставьте одно значение.' +
-      (label === 'Промокод' ? '' : ' Получены ' + [...distinct].join(', ')));
-  if (url.hash) issue(warnings, [], 'Часть адреса после # отделена от параметров запроса.');
+    if (distinct.size > 1) issue(warnings, rows.filter(r=>r.label===label).map(r=>r.key), tr('Устраните противоречие в поле «')+label+tr('».'), tr('Разные значения для поля «') + label + tr('». Оставьте одно значение.') +
+      (label === tr('Промокод') ? '' : tr(' Получены ') + [...distinct].join(', ')));
+  if (url.hash) issue(warnings, [], tr('Часть адреса после # отделена от параметров запроса.'));
   function single(key) {
     const group = values.get(fields.get(key));
     return group?.size === 1 ? [...group][0] : undefined;
   }
   if (/^\d+$/.test(single('children')) && /^\d+(,\d+)*$/.test(single('children-age')) && Number(single('children')) !== single('children-age').split(',').length)
-    issue(warnings, ['children','children-age'], 'Количество детей и возрастов различается. Укажите по одному возрасту для каждого ребёнка.');
+    issue(warnings, ['children','children-age'], tr('Количество детей и возрастов различается. Укажите по одному возрасту для каждого ребёнка.'));
   if (/^\d+$/.test(single('children')) && Number(single('children')) > 0 && !seen.has('children-age'))
-    issue(warnings, ['children'], 'Уточните возраст каждого ребёнка. Для двух детей пример записи — children-age=4,9.');
+    issue(warnings, ['children'], tr('Уточните возраст каждого ребёнка. Для двух детей пример записи — children-age=4,9.'));
   if (single('children-age')?.trim() && !seen.has('children'))
-    issue(warnings, ['children-age'], 'Укажите количество детей в children и сверьте его со списком возрастов.');
+    issue(warnings, ['children-age'], tr('Укажите количество детей в children и сверьте его со списком возрастов.'));
   const date = single('date'), nights = single('nights');
-  const mixed = values.has('Дата заезда') && (values.has('Сдвиг заезда, дней') || values.has('День недели заезда'));
-  if (mixed) issue(warnings, ['date','arrival-date-offset','arrival-day-of-week'], 'Вместе с датой указано смещение или день недели. Уточните дату заезда в модуле отеля.');
+  const mixed = values.has(tr('Дата заезда')) && (values.has(tr('Сдвиг заезда, дней')) || values.has(tr('День недели заезда')));
+  if (mixed) issue(warnings, ['date','arrival-date-offset','arrival-day-of-week'], tr('Вместе с датой указано смещение или день недели. Уточните дату заезда в модуле отеля.'));
   let departure;
   if (date && validDate && /^\d+$/.test(nights) && Number.isSafeInteger(Number(nights)) && Number(nights)>0 && !mixed) {
     const end = new Date(Date.parse(date+'T00:00:00Z') + Number(nights)*86400000);
     if (Number.isFinite(end.getTime()) && end.getUTCFullYear() <= 9999) departure = end.toISOString().slice(0,10);
-    else issue(errors, ['date','nights'], 'Проверьте длительность поездки. Дата выезда за пределами календаря.');
+    else issue(errors, ['date','nights'], tr('Проверьте длительность поездки. Дата выезда за пределами календаря.'));
   }
+  const violations=campaignIssues(rows,rules);
+  for (const {keys,message} of violations) issue(warnings,keys,message);
   for (const row of rows) row.severity = severity.get(row.key);
   const hasBooking = rows.some(r=>!r.unknown && !r.key.startsWith('utm_'));
   const unknown = rows.filter(r=>r.unknown).length;
-  const verdict = errors.length ? 'Исправьте ошибки перед отправкой' :
-    !hasBooking ? 'Условия проживания не распознаны' :
-    warnings.length || unknown ? 'Проверьте ссылку перед отправкой' : 'Ошибок формата не найдено';
-  const hint = 'Проверьте цену, доступность и применение скидки в модуле отеля.';
-  if (!hasBooking) diagnostics.add('Сверьте параметры проживания с исходным предложением.');
-  if (unknown) diagnostics.add('Есть неизвестные параметры. Уточните их назначение.');
-  const brief = ['Проверка ссылки бронирования', verdict, ...diagnostics, hint].join('\n');
-  return {address:url.origin+url.pathname, fragment:url.hash, rows, warnings, errors, departure, verdict, hint, brief, hasBooking, unknown, notes:[...diagnostics]};
+  const verdict = errors.length ? tr('Исправьте ошибки перед отправкой') :
+    !hasBooking ? tr('Условия проживания не распознаны') :
+    warnings.length || unknown ? tr('Проверьте ссылку перед отправкой') : tr('Ошибок формата не найдено');
+  const hint = tr('Проверьте цену, доступность и применение скидки в модуле отеля.');
+  if (!hasBooking) diagnostics.add(tr('Сверьте параметры проживания с исходным предложением.'));
+  if (unknown) diagnostics.add(tr('Есть неизвестные параметры. Уточните их назначение.'));
+  const brief = [tr('Проверка ссылки бронирования'), verdict, ...diagnostics, hint].join('\n');
+  return {address:url.origin+url.pathname, fragment:url.hash, rows, warnings, errors, departure, verdict, hint, brief, hasBooking, unknown, notes:[...diagnostics],violations};
 }
 
 function oneEdit(a,b) {
@@ -162,15 +181,15 @@ function compareLinks(before, after) {
   const unchanged = unchangedFields(before,after);
   function compare(group, label, left, right, key = '') {
     if (left.length === right.length && left.every((v,i)=>v === right[i])) return;
-    const status = !right.length ? 'Удалено' : !left.length ? 'Добавлено' : 'Изменено';
+    const status = !right.length ? tr('Удалено') : !left.length ? tr('Добавлено') : tr('Изменено');
     changes.push({group,label,key,status,left,right});
   }
-  compare('Адрес','Сайт и путь',[before.address],[after.address]);
+  compare(tr('Адрес'),tr('Сайт и путь'),[before.address],[after.address]);
   if (before.fragment !== after.fragment) {
-    const presence = report => report.fragment ? ['Содержимое скрыто'] : [];
-    changes.push({group:'Адрес',label:'Фрагмент после #',key:'',
+    const presence = report => report.fragment ? [tr('Содержимое скрыто')] : [];
+    changes.push({group:tr('Адрес'),label:tr('Фрагмент после #'),key:'',
       left:presence(before),right:presence(after),
-      status:!before.fragment ? 'Добавлено' : !after.fragment ? 'Удалено' : 'Изменено'});
+      status:!before.fragment ? tr('Добавлено') : !after.fragment ? tr('Удалено') : tr('Изменено')});
   }
   // Keep the order of repeated values, ignoring the order of unrelated keys.
   const groups = new Map();
@@ -189,47 +208,47 @@ function compareLinks(before, after) {
         oldEntry.values[1].length || newEntry.values[0].length) continue;
     const label = oldEntry.row.label;
     const same = unchanged.has(label);
-    changes.push({group:same ? 'Формат ссылки' : 'Бронирование',label,
+    changes.push({group:same ? tr('Формат ссылки') : tr('Бронирование'),label,
       key:oldEntry.row.key,newKey:newEntry.row.key,left:oldEntry.values[0],right:newEntry.values[1],
-      status:same ? 'Смена имени' : 'Изменено'});
+      status:same ? tr('Смена имени') : tr('Изменено')});
     groups.delete(a);
     groups.delete(b);
   }
   for (const {row,values} of groups.values()) {
-    const group = fields.has(row.key) && unchanged.has(row.label) ? 'Формат ссылки' :
-      row.unknown ? 'Другие параметры' :
-      row.key.startsWith('utm_') ? 'Метки кампании' : 'Бронирование';
+    const group = fields.has(row.key) && unchanged.has(row.label) ? tr('Формат ссылки') :
+      row.unknown ? tr('Другие параметры') :
+      row.key.startsWith('utm_') ? tr('Метки кампании') : tr('Бронирование');
     compare(group,row.label,values[0],values[1],row.key);
   }
   const priority = [];
-  if (after.errors.length) priority.push('Исправьте ошибки в новой ссылке перед отправкой.');
+  if (after.errors.length) priority.push(tr('Исправьте ошибки в новой ссылке перед отправкой.'));
   const present = report => new Set(report.rows.filter(r=>fields.has(r.key) && r.value.trim()).map(r=>r.label));
   const remaining = present(after);
   const lost = [...present(before)].filter(label=>!remaining.has(label));
-  if (lost.length === 1) priority.push('В новой ссылке не заполнено поле «'+lost[0]+'».');
-  if (lost.length > 1) priority.push('В новой ссылке нет значений для полей «'+lost.join('», «')+'».');
+  if (lost.length === 1) priority.push(tr('В новой ссылке не заполнено поле «')+lost[0]+tr('».'));
+  if (lost.length > 1) priority.push(tr('В новой ссылке нет значений для полей «')+lost.join(tr('», «'))+tr('».'));
   const departureChanged = before.departure && after.departure && before.departure !== after.departure;
-  if (departureChanged) priority.push('Изменилась расчётная дата выезда.');
-  const title = !changes.length && (before.errors.length || after.errors.length) ? 'Различий не найдено, но есть ошибки' :
-    !changes.length ? 'Адрес и параметры запроса совпадают' :
-    changes.every(c=>c.group === 'Метки кампании') ? 'Отличаются только UTM-метки' :
-    changes.every(c=>c.group === 'Формат ссылки') ? 'Значения совпадают, отличаются имена или повторы полей' :
-    changes.every(c=>['Метки кампании','Формат ссылки'].includes(c.group)) ? 'Отличаются формат ссылки и UTM-метки' :
-    before.address !== after.address ? 'Изменился сайт или путь' :
-    changes.some(c=>c.group === 'Бронирование') ? 'Изменились параметры бронирования' :
-    before.fragment !== after.fragment ? 'Изменился фрагмент после #' :
-    'Есть различия в дополнительных параметрах';
+  if (departureChanged) priority.push(tr('Изменилась расчётная дата выезда.'));
+  const title = !changes.length && (before.errors.length || after.errors.length) ? tr('Различий не найдено, но есть ошибки') :
+    !changes.length ? tr('Адрес и параметры запроса совпадают') :
+    changes.every(c=>c.group === tr('Метки кампании')) ? tr('Отличаются только UTM-метки') :
+    changes.every(c=>c.group === tr('Формат ссылки')) ? tr('Значения совпадают, отличаются имена или повторы полей') :
+    changes.every(c=>[tr('Метки кампании'),tr('Формат ссылки')].includes(c.group)) ? tr('Отличаются формат ссылки и UTM-метки') :
+    before.address !== after.address ? tr('Изменился сайт или путь') :
+    changes.some(c=>c.group === tr('Бронирование')) ? tr('Изменились параметры бронирования') :
+    before.fragment !== after.fragment ? tr('Изменился фрагмент после #') :
+    tr('Есть различия в дополнительных параметрах');
   const lines = new Map();
   for (const change of changes) {
     const line = change.newKey ? change.status+' · '+change.label+' ('+change.key+' → '+change.newKey+')' :
-      change.group === 'Формат ссылки' ? 'Изменена запись поля «'+change.label+'»' : change.status+' · '+change.label;
-    if (change.group === 'Формат ссылки' && lines.has(line)) continue;
+      change.group === tr('Формат ссылки') ? tr('Изменена запись поля «')+change.label+tr('»') : change.status+' · '+change.label;
+    if (change.group === tr('Формат ссылки') && lines.has(line)) continue;
     lines.set(line,(lines.get(line) || 0)+1);
   }
-  const brief = ['Сравнение ссылок', title, ...priority,
+  const brief = [tr('Сравнение ссылок'), title, ...priority,
     ...Array.from(lines,([line,n])=>n===1 ? line : line+' × '+n),
-    'Исходная — '+before.verdict, ...before.notes,
-    'Новая — '+after.verdict, ...after.notes, before.hint].join('\n');
+    tr('Исходная — ')+before.verdict, ...before.notes,
+    tr('Новая — ')+after.verdict, ...after.notes, before.hint].join('\n');
   return {changes,title,brief,priority};
 }
 
@@ -250,7 +269,7 @@ function restoreLink(before, target, keys) {
   const after = readLink(address);
   const chosen = recoverable(before,after).filter(row=>keys.includes(row.key));
   if (!chosen.length || chosen.length !== keys.length)
-    throw Error('Выберите только отсутствующие или пустые поля без ошибок и повторов.');
+    throw Error(tr('Выберите только отсутствующие или пустые поля без ошибок и повторов.'));
   const extra = new Map(chosen.map(row=>[row.key,row.value]));
   // Encode selected fields only. Preserve unrelated query entries and the fragment.
   const split = address.indexOf('#');
@@ -276,7 +295,7 @@ function restoreLink(before, target, keys) {
   const report = readLink(url);
   const warnings = report.rows.filter(row=>keys.includes(row.key) && row.severity);
   if (report.errors.length || warnings.length)
-    throw Error(report.notes.join(' ') || 'Проверьте совместимость выбранных полей.');
+    throw Error(report.notes.join(' ') || tr('Проверьте совместимость выбранных полей.'));
   return {url, report, remaining:compareLinks(before,report).changes};
 }
 if (typeof module !== 'undefined') module.exports = {readLink, examples, isPromo, compareLinks, recoverable, restoreLink};

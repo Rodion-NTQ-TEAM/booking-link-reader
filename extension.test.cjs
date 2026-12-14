@@ -1,0 +1,71 @@
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const http=require('node:http');
+async function testExtension() {
+  const folder=path.resolve('dist/extension');
+  const context=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,
+    args:['--enable-unsafe-extension-debugging','--disable-extensions-except='+folder,'--load-extension='+folder]});
+  const requests=[];
+  const server=http.createServer((req,res)=>{
+    requests.push(req.url);
+    res.setHeader('Content-Type','text/html');
+    res.end('<a href="/booking?be-room=1">One</a><a href="/booking?special-offer=2">Two</a><a href="/about">About</a>');
+  });
+  try {
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const tab=context.pages()[0];
+    const worker=context.serviceWorkers()[0] || await context.waitForEvent('serviceworker',{timeout:15000});
+    const id=new URL(worker.url()).hostname;
+    // The worker target exists before Chromium finishes installing the extension.
+    await worker.evaluate(async()=>{
+      const deadline=Date.now()+10000;
+      while (self.registration.active?.state!=='activated' || !chrome.action.onClicked.hasListeners()) {
+        if (Date.now()>deadline) throw Error('Action listener did not become ready');
+        await new Promise(resolve=>setTimeout(resolve,25));
+      }
+    });
+    await tab.goto('http://127.0.0.1:'+server.address().port+'/?adults=2&promo-code-plain=PRIVATE');
+    const root=await context.browser().newBrowserCDPSession();
+    const {targetInfos}=await root.send('Target.getTargets',{filter:[{type:'tab'}]});
+    const targetInfo=targetInfos.find(t=>t.url===tab.url()) || targetInfos[0];
+    const [report]=await Promise.all([
+      context.waitForEvent('page',{timeout:10000}),
+      root.send('Extensions.triggerAction',{id,targetId:targetInfo.targetId})
+    ]);
+    report.setDefaultTimeout(10000);
+    await report.locator('#extension button').first().waitFor();
+    assert.ok(report.url().startsWith('chrome-extension://'+id+'/'));
+    assert.doesNotMatch(report.url()+await report.inputValue('#url')+await report.innerText('body'),/PRIVATE/);
+    assert.match(await report.innerText('#stay'),/Взрослых/);
+    await report.locator('#extension button').first().click();
+    assert.equal(await report.inputValue('#before'),tab.url());
+    await report.locator('#extension button').last().click();
+    await report.locator('#batchReport').waitFor();
+    assert.equal(await report.locator('.batchRow').count(),2);
+    assert.ok(await report.locator('#bulk').isHidden());
+    await tab.evaluate(()=>{
+      const links=document.createDocumentFragment();
+      for (let i=0;i<1001;i++) {
+        const anchor=document.createElement('a');
+        anchor.href='/booking?be-offer='+i;
+        links.append(anchor);
+      }
+      document.body.replaceChildren(links);
+    });
+    await report.locator('#extension button').last().click();
+    await report.getByText(/Показана часть ссылок · 1000/).waitFor();
+    await report.locator('#totals strong').first().waitFor();
+    assert.equal(await report.locator('#totals strong').first().innerText(),'1000');
+    assert.ok(!requests.some(r=>r.startsWith('/booking')));
+    await tab.evaluate(()=>history.replaceState(null,'','/changed'));
+    await report.locator('#extension button').last().click();
+    await report.getByText(/Вкладка изменилась/).waitFor();
+    await report.locator('#extension [role=status]').evaluate(node=>node.textContent='');
+    await tab.close();
+    await report.locator('#extension button').last().click();
+    await report.getByText(/Вкладка изменилась/).waitFor();
+    console.log('Extension action, masked URL, comparison, scan limit, changed and closed tabs passed.');
+  } finally {server.close();await context.close();}
+}
+testExtension().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,3 +1,4 @@
+if (typeof module!=='undefined') var tr=require('./locale').tr;
 // The same parser powers the browser and the offline tests.
 const readBatchLink = typeof module === 'undefined' ? readLink : require('./reader').readLink;
 const batchLimit = 10000;
@@ -22,13 +23,13 @@ function chooseSeparator(text) {
 }
 
 function importRows(raw, separator='auto') {
-  if (raw.length>fileLimit) throw Error('Превышен лимит размера списка.');
+  if (raw.length>fileLimit) throw Error(tr('Превышен лимит размера списка.'));
   const text=raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
   if (separator==='auto') separator=chooseSeparator(text);
   const rows=[];
   let line=1, start=1, cells=[], value='', quoted=false, closed=false, total=0;
   function finishCell() {
-    if (cells.length>=100 || ++total>300000) throw Error('Слишком много столбцов или ячеек. Оставьте столбец со ссылками.');
+    if (cells.length>=100 || ++total>300000) throw Error(tr('Слишком много столбцов или ячеек. Оставьте столбец со ссылками.'));
     cells.push(value.trim());
     value='';
     closed=false;
@@ -47,16 +48,16 @@ function importRows(raw, separator='auto') {
       if (cells.length || value.trim() || closed) {
         finishCell();
         rows.push({line:start,cells});
-        if (rows.length>batchLimit+1) throw Error('За один раз можно проверить до 10 000 строк.');
+        if (rows.length>batchLimit+1) throw Error(tr('За один раз можно проверить до 10 000 строк.'));
       }
       cells=[]; value=''; start=++line;
     } else if (char===separator) finishCell();
     else if (char==='"' && !value && !closed) quoted=true;
     else if (!closed) value+=char;
-    else if (!/\s/.test(char)) throw Error('Проверьте разделитель или кавычки в строке '+start+'.');
+    else if (!/\s/.test(char)) throw Error(tr('Проверьте разделитель или кавычки в строке ')+start+'.');
   }
-  if (quoted) throw Error('Незакрытые кавычки в строке '+start+'.');
-  if (!rows.length) throw Error('Добавьте список ссылок или выберите файл.');
+  if (quoted) throw Error(tr('Незакрытые кавычки в строке ')+start+'.');
+  if (!rows.length) throw Error(tr('Добавьте список ссылок или выберите файл.'));
   const width=rows.reduce((n,r)=>Math.max(n,r.cells.length),0);
   const scores=Array(width).fill(0);
   for (const {cells} of rows) cells.forEach((v,i)=>{
@@ -73,27 +74,28 @@ function importRows(raw, separator='auto') {
 
 function batchEntries(table,column=table.column,header=table.header) {
   const rows=table.rows.slice(header ? 1 : 0);
-  if (!rows.length) throw Error('После заголовка нет данных. Проверьте первую строку.');
-  if (rows.length>batchLimit) throw Error('За один раз можно проверить до 10 000 строк.');
+  if (!rows.length) throw Error(tr('После заголовка нет данных. Проверьте первую строку.'));
+  if (rows.length>batchLimit) throw Error(tr('За один раз можно проверить до 10 000 строк.'));
   const extra=header && rows.find(row=>row.cells.length>table.rows[0].cells.length);
-  if (extra) throw Error('В строке '+extra.line+' больше столбцов, чем в заголовке. Проверьте разделитель и заключите ссылки с разделителем в кавычки.');
+  if (extra) throw Error(tr('В строке ')+extra.line+tr(' больше столбцов, чем в заголовке. Проверьте разделитель и заключите ссылки с разделителем в кавычки.'));
   return rows.map(({line,cells})=>({line,url:cells[column] || ''}));
 }
 
-function checkEntry({line,url},seen) {
+function checkEntry({line,url},seen,rules=null) {
   const duplicate=url ? seen.get(url) : undefined;
   if (url && !duplicate) seen.set(url,line);
   const result={line,url,duplicate,site:'—',status:'error'};
-  if (!url) return {...result,message:'Пустая ячейка'};
+  if (!url) return {...result,message:tr('Пустая ячейка')};
   try {
-    const report=readBatchLink(url);
+    const report=readBatchLink(url,undefined,rules);
+    result.ruleCount=report.violations.length;
     result.site=new URL(url).hostname;
     const campaigns=new Set(report.rows.filter(row=>row.key==='utm_campaign').map(row=>row.value.trim()).filter(Boolean));
     result.campaign=campaigns.size>1 ? null : [...campaigns][0];
     result.notes=report.notes;
     result.status=report.errors.length ? 'error' :
       report.warnings.length || report.unknown || !report.hasBooking ? 'warning' : 'ok';
-    result.message=report.errors[0] || report.notes[0] || report.verdict;
+    result.message=report.errors[0] || report.violations[0]?.message || report.notes[0] || report.verdict;
   } catch (error) { result.message=error.message; }
   return result;
 }

@@ -15,7 +15,8 @@ async function accessibility(page) {
  const page=await browser.newPage({viewport:{width,height:900}});
  const requests=[],errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(process.argv[2]||pathToFileURL('index.html').href);
+ const app=process.argv[2] || 'index.html';
+ await page.goto(/^https?:\/\//.test(app) ? app : pathToFileURL(app).href);
  page.setDefaultTimeout(10000);
  await page.locator('#stay').waitFor();
  assert.match(await page.innerText('#stay'),/-02-16/);
@@ -46,7 +47,7 @@ async function accessibility(page) {
  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text}}));
  await page.click('#share');
  assert.equal(await page.evaluate(()=>window.copied),await page.inputValue('#brief'));
- await page.click('summary');
+ await page.click('#single summary');
  assert.equal(await page.locator('#history button').count(),0);
  await page.check('#remember');
  await page.click('#single .primary');
@@ -271,6 +272,59 @@ async function accessibility(page) {
  await page.reload();
  assert.ok(await page.locator('#builder').isVisible());
  assert.match(await page.innerText('#draftSummary'),/-02-16/);
+ await page.click('#rulesToggle');
+ await page.selectOption('#template','1');
+ await page.fill('#ruleRate','987654');
+ await page.fill('#minStay','4');
+ await page.fill('#ruleName','Акция / email');
+ await page.click('#saveRule');
+ assert.match(await page.innerText('#ruleNotice'),/сохранён/);
+ await accessibility(page);
+ if(process.env.SCREENSHOTS)await page.screenshot({path:'rules-'+width+'.png',fullPage:true});
+ await page.click('#rulesForm .primary');
+ assert.match(await page.innerText('#draftStatus'),/Кампания · Нужен промокод/);
+ await page.click('#singleMode');
+ assert.match(await page.innerText('#report'),/Кампания · Укажите тариф/);
+ assert.doesNotMatch(await page.inputValue('#brief'),/987654|Акция/);
+ await page.click('#compareMode');
+ await page.click('#lost');
+ assert.match(await page.innerText('#checks'),/Кампания · Нужен промокод/);
+ await page.click('#batchMode');
+ await page.fill('#bulk','https://hotel.example/?nights=2\nhttps://hotel.example/?nights=4&be-offer=987654&promo-code-plain=PRIVATE&utm_source=test&utm_campaign=test');
+ await page.click('#runBatch');
+ await page.click('#totals button:last-child');
+ assert.equal(await page.innerText('#totals button:last-child strong'),'1');
+ assert.equal(await page.locator('.batchRow').count(),1);
+ assert.doesNotMatch(await page.innerText('#breakdown'),/987654|PRIVATE/);
+ await page.click('#rulesActive button');
+ await page.waitForSelector('#totals strong');
+ assert.equal(await page.locator('#totals button').count(),5);
+ await page.click('#language');
+ await page.waitForSelector('html[lang=en] #builder:visible');
+ assert.ok(await page.locator('#rulesActive').isHidden());
+ await page.click('#rulesToggle');
+ await page.selectOption('#template',{label:'Акция / email'});
+ assert.equal(await page.inputValue('#ruleRate'),'987654');
+ await page.click('#removeRule');
+ assert.equal(await page.locator('#template option').count(),4);
+ await page.selectOption('#template','1');
+ await page.click('#rulesForm .primary');
+ assert.match(await page.innerText('#draftStatus'),/Promo code required/);
+ for (const id of ['builder','single','compare','batch']) {
+   await page.click('#'+id+'Mode');
+   if(id==='compare') await page.click('#lost');
+   if(id==='batch') {
+     await page.click('#sampleBatch');
+     await page.waitForSelector('#totals strong');
+     assert.match(await page.innerText('#totals'),/Violations/);
+     assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(makeReport(results))),/[а-яё]/i);
+   }
+   assert.doesNotMatch((await page.innerText('body')).replace('Русский',''),/[а-яё]/i);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ await accessibility(page);
+ await page.click('#language');
+ await page.waitForSelector('html[lang=ru] #builder:visible');
  assert.deepEqual(errors,[]);
  console.log(engine,width,'passed');
  }

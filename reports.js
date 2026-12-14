@@ -1,5 +1,6 @@
+if (typeof module!=='undefined') var tr=require('./locale').tr;
 // Project only approved fields into the report. Never serialize the source rows.
-const statusNames={error:'Ошибка',warning:'Проверить',ok:'Без замечаний'};
+const statusNames={error:tr('Ошибка'),warning:tr('Проверить'),ok:tr('Без замечаний')};
 function makeReport(rows,includeNames=false) {
   const sites=new Map(), campaigns=new Map(), problems=new Map();
   const totals=[rows.length,0,0,0,0];
@@ -16,8 +17,8 @@ function makeReport(rows,includeNames=false) {
     return record[0];
   }
   for (const item of rows) {
-    const site=group(sites,item.site==='—'?null:item.site,'Сайт не определён','Сайт',item);
-    const campaign=group(campaigns,item.campaign,item.campaign===null?'Несколько значений':'Без метки','Кампания',item);
+    const site=group(sites,item.site==='—'?null:item.site,tr('Сайт не определён'),tr('Сайт'),item);
+    const campaign=group(campaigns,item.campaign,item.campaign===null?tr('Несколько значений'):tr('Без метки'),tr('Кампания'),item);
     totals[{error:1,warning:2,ok:3}[item.status]]++;
     if (item.duplicate) totals[4]++;
     const notes=item.notes?.length ? item.notes : [item.message];
@@ -27,23 +28,23 @@ function makeReport(rows,includeNames=false) {
     details.push([item.line,site,campaign,statusNames[item.status],item.duplicate||'',notes.join(' ')]);
   }
   const bySize=map=>[...map.values()].sort((a,b)=>b[1]-a[1]);
-  const counts=['Строк','Ошибки','Проверить','Без замечаний','Повторы'];
+  const counts=[tr('Строк'),tr('Ошибки'),tr('Проверить'),tr('Без замечаний'),tr('Повторы')];
   return [
-    {name:'Сводка',head:counts,rows:[totals],widths:[15,15,16,22,16]},
-    {name:'Строки',head:['№ строки','Сайт','Кампания','Результат','Повтор строки','Диагностика'],rows:details,widths:[14,30,30,20,18,80]},
-    {name:'Сайты',head:['Сайт',...counts],rows:bySize(sites),widths:[40,13,13,16,21,14]},
-    {name:'Кампании',head:['utm_campaign',...counts],rows:bySize(campaigns),widths:[40,13,13,16,21,14]},
-    {name:'Замечания',head:['Что проверить','Строк'],rows:[...problems].sort((a,b)=>b[1]-a[1]),widths:[90,15]}
+    {name:tr('Сводка'),head:counts,rows:[totals],widths:[15,15,16,22,16]},
+    {name:tr('Строки'),head:[tr('№ строки'),tr('Сайт'),tr('Кампания'),tr('Результат'),tr('Повтор строки'),tr('Диагностика')],rows:details,widths:[14,30,30,20,18,80]},
+    {name:tr('Сайты'),head:[tr('Сайт'),...counts],rows:bySize(sites),widths:[40,13,13,16,21,14]},
+    {name:tr('Кампании'),head:['utm_campaign',...counts],rows:bySize(campaigns),widths:[40,13,13,16,21,14]},
+    {name:tr('Замечания'),head:[tr('Что проверить'),tr('Строк')],rows:[...problems].sort((a,b)=>b[1]-a[1]),widths:[90,15]}
   ];
 }
 function supportText(report) {
   const [summary,,,,issues]=report;
   const [n,errors,warnings,ok,duplicates]=summary.rows[0];
-  return ['Проверка ссылок бронирования · строк в выборке — '+n,
-    'Ошибки — '+errors+' · Проверить — '+warnings+' · Без замечаний — '+ok,
-    'Повторы в выборке — '+duplicates,
-    ...(issues.rows.length ? ['Основные замечания по числу строк',...issues.rows.slice(0,5).map(([text,count])=>'• '+count+' — '+text)] : []),
-    'Проверен формат ссылок. Цены, скидки и доступность требуют проверки в модуле отеля.'].join('\n');
+  return [tr('Проверка ссылок бронирования · строк в выборке — ')+n,
+    tr('Ошибки — ')+errors+tr(' · Проверить — ')+warnings+tr(' · Без замечаний — ')+ok,
+    tr('Повторы в выборке — ')+duplicates,
+    ...(issues.rows.length ? [tr('Основные замечания по числу строк'),...issues.rows.slice(0,5).map(([text,count])=>'• '+count+' — '+text)] : []),
+    tr('Проверен формат ссылок. Цены, скидки и доступность требуют проверки в модуле отеля.')].join('\n');
 }
 function csvText(report) {
   function quote(value) {

@@ -5,7 +5,7 @@ let imported=null, candidate=null;
 
 function showDraftCode(show) {
   draftField(promoKey).type=show?'text':'password';
-  el('revealDraft').textContent=show?'Скрыть промокод':'Показать промокод';
+  el('revealDraft').textContent=show?tr('Скрыть промокод'):tr('Показать промокод');
   el('draftUrl').value=candidate ? (show ? candidate.url : candidate.preview) : '';
 }
 function setArrivalMode() {
@@ -32,18 +32,18 @@ function renderDraft() {
   endpoint.removeAttribute('aria-invalid');
   for (const name of editableKeys) draftField(name).removeAttribute('aria-invalid');
   if (!endpoint.value.trim()) {
-    add(status,'p','Укажите адрес страницы бронирования или выберите пример.','info');
+    add(status,'p',tr('Укажите адрес страницы бронирования или выберите пример.'),'info');
     return;
   }
   try {
     const source=imported && imported.base===endpoint.value ? imported : readDraft(endpoint.value);
     if (source!==imported && Object.keys(source.values).length) {
       el('fillDraft').hidden=false;
-      add(status,'p','В адресе уже есть параметры. Заполните из него форму, чтобы заменить текущие значения.','info');
+      add(status,'p',tr('В адресе уже есть параметры. Заполните из него форму, чтобы заменить текущие значения.'),'info');
       return;
     }
     const values=Object.fromEntries(new FormData(builderForm));
-    const result=buildBooking(source,values);
+    const result=buildBooking(source,values,activeRules);
     const {report,errors}=result;
     for (const row of report.rows) {
       const name=editKey(row.key);
@@ -52,7 +52,7 @@ function renderDraft() {
     if (errors.length) {
       for (const error of errors) add(status,'p',error,'error');
     } else if (!report.hasBooking) {
-      add(status,'p','Укажите хотя бы одно условие бронирования.','info');
+      add(status,'p',tr('Укажите хотя бы одно условие бронирования.'),'info');
     } else {
       candidate=result;
       el('copyDraft').disabled=false;
@@ -61,8 +61,8 @@ function renderDraft() {
       el('promoHint').hidden=!values[promoKey];
       showDraftCode(draftField(promoKey).type==='text');
       const newAddress=imported && new URL(imported.address).origin!==new URL(result.url).origin;
-      if (newAddress) add(status,'p','Сайт изменился. Проверьте, относятся ли промокод, номер и тариф к новому отелю.','warning');
-      if (!report.notes.length && !newAddress) add(status,'p','Ссылка готова к проверке в модуле отеля','ok');
+      if (newAddress) add(status,'p',tr('Сайт изменился. Проверьте, относятся ли промокод, номер и тариф к новому отелю.'),'warning');
+      if (!report.notes.length && !newAddress) add(status,'p',tr('Ссылка готова к проверке в модуле отеля'),'ok');
       for (const note of report.notes) add(status,'p',note,'warning');
     }
     function detail(label,value) {
@@ -70,14 +70,14 @@ function renderDraft() {
       add(line,'dt',label);
       add(line,'dd',value);
     }
-    detail('Сайт',new URL(result.url).hostname);
+    detail(tr('Сайт'),new URL(result.url).hostname);
     for (const row of report.rows) {
       if (row.unknown || row.key.startsWith('utm_') || isPromo(row.key)) continue;
       detail(row.label,row.value);
-      if (row.key==='date' && report.departure) detail('Расчётный выезд',report.departure);
+      if (row.key==='date' && report.departure) detail(tr('Расчётный выезд'),report.departure);
     }
     const tags=report.rows.filter(row=>row.key.startsWith('utm_')).length;
-    if (tags) detail('UTM-меток',String(tags));
+    if (tags) detail(tr('UTM-меток'),String(tags));
   } catch (error) {
     endpoint.setAttribute('aria-invalid','true');
     add(status,'p',error.message,'error');
@@ -99,7 +99,7 @@ function openDraft(raw) {
 }
 el('builderMode').onclick=()=>mode('builder');
 el('editLink').onclick=()=>{
-  if (!original) { el('notice').textContent='Вставьте ссылку для редактирования.'; input.focus(); return; }
+  if (!original) { el('notice').textContent=tr('Вставьте ссылку для редактирования.'); input.focus(); return; }
   const error=openDraft(original);
   if (error) { el('notice').textContent=error; return; }
   mode('builder');
@@ -113,7 +113,7 @@ el('revealDraft').onclick=()=>showDraftCode(draftField(promoKey).type==='passwor
 el('draftUrl').oncopy=event=>{
   if (candidate && candidate.url!==el('draftUrl').value) {
     event.preventDefault();
-    el('draftFeedback').textContent='Промокод скрыт. Нажмите «Скопировать ссылку», чтобы получить полный адрес.';
+    el('draftFeedback').textContent=tr('Промокод скрыт. Нажмите «Скопировать ссылку», чтобы получить полный адрес.');
   }
 };
 builderForm.oninput=()=>{
@@ -127,15 +127,15 @@ el('copyDraft').onclick=async()=>{
   if (!current) return;
   try {
     await navigator.clipboard.writeText(current.url);
-    if (current===candidate) el('draftFeedback').textContent='Ссылка скопирована.';
+    if (current===candidate) el('draftFeedback').textContent=tr('Ссылка скопирована.');
   } catch {
     if (current!==candidate) return;
     if (el('draftUrl').value!==current.url) {
-      el('draftFeedback').textContent='Буфер недоступен. Покажите промокод перед ручным копированием.';
+      el('draftFeedback').textContent=tr('Буфер недоступен. Покажите промокод перед ручным копированием.');
     } else {
       el('draftUrl').focus();
       el('draftUrl').select();
-      el('draftFeedback').textContent='Скопируйте выделенную ссылку вручную.';
+      el('draftFeedback').textContent=tr('Скопируйте выделенную ссылку вручную.');
     }
   }
 };

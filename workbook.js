@@ -1,3 +1,4 @@
+if (typeof module!=='undefined') var tr=require('./locale').tr;
 // A small, text-only OOXML workbook. ZIP compression runs locally through fflate.
 function workbook(report) {
   const pack=typeof module==='undefined' ? fflate : require('./vendor/fflate-0.8.4');
@@ -7,7 +8,7 @@ function workbook(report) {
   const types='application/vnd.openxmlformats-officedocument.spreadsheetml.';
   function put(path,xml) { files[path]=pack.strToU8('<?xml version="1.0" encoding="UTF-8"?>'+xml); }
   function xmlText(s) {
-    if (s.length>32767) throw Error('В Excel не помещается длинное значение. Скройте названия или скачайте CSV.');
+    if (s.length>32767) throw Error(tr('В Excel не помещается длинное значение. Скройте названия или скачайте CSV.'));
     return s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,' ')
       .replace(/_x([0-9a-f]{4})_/gi,'_x005F_x$1_')
       .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');

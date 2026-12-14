@@ -85,7 +85,28 @@ details label { display:block; margin-block:15px }
 .badge { display:inline-block; margin-left:6px; padding:2px 6px; font-size:12px; font-weight:600; border-radius:5px }
 #report { scroll-margin-top:12px }
 #report:focus-visible { outline:2px solid var(--accent); outline-offset:4px }
-.modes { margin-top:20px; gap:4px; background:var(--soft); border-radius:12px; padding:4px; width:fit-content }
+.tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-top:18px; gap:10px }
+.modes { gap:4px; background:var(--soft); border-radius:12px; padding:4px; width:fit-content }
+#language { font-size:14px; padding:6px; text-underline-offset:3px }
+#rulesToggle::before { content:'＋'; margin-right:6px }
+#rulesToggle[aria-expanded=true]::before { content:'−' }
+#rulesForm { margin-top:12px }
+#rulesForm p { font-size:14px; margin:0 0 12px }
+.ruleFields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+#rulesForm input:not([type=checkbox]),#template { display:block; min-width:0; width:100%; padding:10px; font-size:16px; border:1px solid var(--line); background:var(--bg); color:var(--ink); margin-top:6px; border-radius:8px }
+#rulesForm input[type=checkbox] { accent-color:var(--accent); height:18px; width:18px; vertical-align:middle }
+.ruleChecks { margin:16px 0 }
+.saveRule { margin-top:16px; border-top:1px solid var(--line); padding-top:14px; align-items:flex-end }
+#removeRule:disabled { display:none }
+#rulesActive,#extension { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; padding:8px 14px; border-radius:10px; font-size:14px; color:var(--accent); background:var(--soft); overflow-wrap:anywhere }
+#rulesActive { justify-content:space-between }
+#ruleNotice:not(:empty) { margin-top:12px }
+@media(min-width:801px) { #totals:has(button:nth-child(6)) { grid-template-columns:repeat(6,minmax(0,1fr)) } }
+@media(max-width:800px) {
+  .ruleFields { grid-template-columns:minmax(0,1fr) }
+  #rulesToggle,.saveRule label { width:100% }
+  header>.bar { margin-left:auto }
+}
 .modes button { border-color:transparent; color:var(--muted); background:transparent }
 .modes [aria-pressed=true] { color:var(--accent); background:var(--card); box-shadow:0 2px 6px #14296317 }
 #sources,#checks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }

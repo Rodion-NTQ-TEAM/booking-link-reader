@@ -1,8 +1,19 @@
 const el = id => document.getElementById(id);
 const input = el('url');
+function mode(active) {
+  pasteVersion++;
+  if (active!=='builder' && !el('builder').hidden) showDraftCode(false);
+  for (const [id,button] of [['single','singleMode'],['pair','compareMode'],['batch','batchMode'],['builder','builderMode']]) {
+    el(id).hidden=id!==active;
+    el(button).setAttribute('aria-pressed',String(id===active));
+  }
+}
+el('singleMode').onclick = () => mode('single');
 let masked = false;
 let original = '';
 let recent = [];
+let activeRules=null;
+function reviewLink(url) { return readLink(url,undefined,activeRules); }
 let pasteVersion = 0;
 function add(parent, tag, text, cls = '') {
   const node = document.createElement(tag);
@@ -28,7 +39,7 @@ function persist() {
     if (el('remember').checked) localStorage.setItem('reader-history', JSON.stringify(recent));
     else localStorage.removeItem('reader-history');
     el('historyStatus').textContent = '';
-  } catch { el('historyStatus').textContent = 'Хранилище недоступно. Изменения истории не сохранены.'; }
+  } catch { el('historyStatus').textContent = tr('Хранилище недоступно. Изменения истории не сохранены.'); }
   historyList();
 }
 function restoreHistory() {
@@ -40,7 +51,7 @@ function restoreHistory() {
       recent = saved.slice(0,10).filter(url => {try {readLink(url);return true;} catch {return false;}});
       el('remember').checked = true;
     }
-  } catch { el('historyStatus').textContent = 'Не удалось прочитать историю.'; }
+  } catch { el('historyStatus').textContent = tr('Не удалось прочитать историю.'); }
   historyList();
 }
 restoreHistory();
@@ -53,16 +64,16 @@ function show(report, save) {
   el('report').hidden = false;
   el('address').textContent = report.address;
   const summary = el('summary');
-  add(summary,'span','Параметров: '+report.rows.length);
-  if (report.errors.length) add(summary,'span','Ошибок: '+report.errors.length,'error');
-  if (report.warnings.length) add(summary,'span','Предупреждений: '+report.warnings.length,'warning');
+  add(summary,'span',tr('Параметров: ')+report.rows.length);
+  if (report.errors.length) add(summary,'span',tr('Ошибок: ')+report.errors.length,'error');
+  if (report.warnings.length) add(summary,'span',tr('Предупреждений: ')+report.warnings.length,'warning');
   const level = report.errors.length ? 'error' : !report.hasBooking ? 'info' :
     report.warnings.length || report.unknown ? 'warning' : 'ok';
   add(el('issues'),'p',report.verdict,level+' verdict');
-  for (const message of report.errors) add(el('issues'),'p','Ошибка · '+message,'error');
-  for (const message of report.warnings) add(el('issues'),'p','Проверить · '+message,'warning');
-  if (report.unknown) add(el('issues'),'p','Неизвестных параметров: '+report.unknown+'. Их значения показаны ниже без проверки.','info');
-  if (!report.rows.length) add(el('issues'),'p','В адресе нет параметров запроса.','info');
+  for (const message of report.errors) add(el('issues'),'p',tr('Ошибка · ')+message,'error');
+  for (const message of report.warnings) add(el('issues'),'p',tr('Проверить · ')+message,'warning');
+  if (report.unknown) add(el('issues'),'p',tr('Неизвестных параметров: ')+report.unknown+tr('. Их значения показаны ниже без проверки.'),'info');
+  if (!report.rows.length) add(el('issues'),'p',tr('В адресе нет параметров запроса.'),'info');
   add(el('issues'),'p',report.hint,'hint');
   const brief = el('brief');
   brief.value = report.brief;
@@ -71,19 +82,19 @@ function show(report, save) {
     try {
       await navigator.clipboard.writeText(report.brief);
       brief.hidden = true;
-      el('notice').textContent = 'Сводка скопирована без адреса и значений.';
+      el('notice').textContent = tr('Сводка скопирована без адреса и значений.');
     } catch {
       brief.hidden = false;
       brief.focus();
       brief.select();
-      el('notice').textContent = 'Скопируйте выделенную сводку вручную.';
+      el('notice').textContent = tr('Скопируйте выделенную сводку вручную.');
     }
   };
   function row(parent,label,value,severity) {
     const group = add(el(parent),'div','');
     const term = add(group,'dt',label);
-    if (severity) add(term,'span',severity === 'error' ? 'Ошибка' : 'Проверить',severity+' badge');
-    add(group,'dd',value.replace(/^ +/,s=>'␣'.repeat(s.length)) || 'Пусто');
+    if (severity) add(term,'span',severity === 'error' ? tr('Ошибка') : tr('Проверить'),severity+' badge');
+    add(group,'dd',value.replace(/^ +/,s=>'␣'.repeat(s.length)) || tr('Пусто'));
     return group;
   }
   for (const {key,label,value,unknown,severity} of report.rows) {
@@ -91,22 +102,22 @@ function show(report, save) {
     const display = hidden ? '••••••' : value;
     if (!unknown && !key.startsWith('utm_')) {
       row('stay',label,display,severity);
-      if (key === 'date' && report.departure && !el('departure')) row('stay','Расчётный выезд',report.departure).id = 'departure';
+      if (key === 'date' && report.departure && !el('departure')) row('stay',tr('Расчётный выезд'),report.departure).id = 'departure';
     }
     const group = row('params',label,display,severity);
-    add(group.firstChild,'code',key || '(без имени)',unknown ? 'unknown' : '');
+    add(group.firstChild,'code',key || tr('(без имени)'),unknown ? 'unknown' : '');
     if (hidden) continue;
-    const copy = add(add(group,'dd','','action'),'button','Копировать');
-    copy.setAttribute('aria-label','Копировать значение '+key);
+    const copy = add(add(group,'dd','','action'),'button',tr('Копировать'));
+    copy.setAttribute('aria-label',tr('Копировать значение ')+key);
     copy.onclick = async () => {
-      try { await navigator.clipboard.writeText(value); el('notice').textContent = 'Значение скопировано'; }
-      catch { el('notice').textContent = 'Выделите значение и скопируйте вручную.'; }
+      try { await navigator.clipboard.writeText(value); el('notice').textContent = tr('Значение скопировано'); }
+      catch { el('notice').textContent = tr('Выделите значение и скопируйте вручную.'); }
     };
   }
-  if (!el('stay').childElementCount) row('stay','Условия проживания','Нет данных');
+  if (!el('stay').childElementCount) row('stay',tr('Условия проживания'),tr('Нет данных'));
   if (save && el('remember').checked) {
     if (report.rows.some(row=>isPromo(row.key))) {
-      el('notice').textContent = 'Ссылки с промокодом не добавляются в историю.';
+      el('notice').textContent = tr('Ссылки с промокодом не добавляются в историю.');
       return;
     }
     recent = [original, ...recent.filter(item=>item!==original)].slice(0,10);
@@ -125,7 +136,7 @@ function render(save=false) {
     button.setAttribute('aria-pressed',String(button.dataset.url === original));
   if (!original) return;
   try {
-    const result = readLink(original);
+    const result = reviewLink(original);
     el('mask').hidden = !result.rows.some(r=>isPromo(r.key));
     show(result,save);
   } catch (error) {
@@ -141,8 +152,8 @@ function load(url) {
 }
 function updateMask() {
   input.readOnly = masked;
-  input.value = masked ? 'Адрес скрыт для показа отчёта' : original;
-  el('mask').textContent = masked ? 'Показать промокод' : 'Скрыть промокод';
+  input.value = masked ? tr('Адрес скрыт для показа отчёта') : original;
+  el('mask').textContent = masked ? tr('Показать промокод') : tr('Скрыть промокод');
   render();
 }
 el('mask').onclick = () => {
@@ -154,10 +165,10 @@ input.oninput = () => {
   original = input.value.length > MAX_LINK_LENGTH ? input.value : input.value.trim();
   render();
 };
-document.querySelector('form').onsubmit = event => {
+document.querySelector('#single form').onsubmit = event => {
   event.preventDefault();
   render(true);
-  if (!original) el('notice').textContent = 'Вставьте ссылку или выберите пример.';
+  if (!original) el('notice').textContent = tr('Вставьте ссылку или выберите пример.');
   if (el('report').hidden) input.focus();
   else { el('report').focus(); el('report').scrollIntoView({block:'start'}); }
 };
@@ -168,19 +179,19 @@ el('paste').onclick = async () => {
     if (version !== pasteVersion || el('single').hidden) return;
     if (text.length > MAX_LINK_LENGTH) {
       load('');
-      el('notice').textContent = 'Ссылка слишком длинная. Допустимо до 65 536 символов.';
+      el('notice').textContent = tr('Ссылка слишком длинная. Допустимо до 65 536 символов.');
       return;
     }
     load(text);
   } catch {
     if (version !== pasteVersion || el('single').hidden) return;
     input.focus();
-    el('notice').textContent = 'Буфер недоступен. Вставьте адрес вручную.';
+    el('notice').textContent = tr('Буфер недоступен. Вставьте адрес вручную.');
   }
 };
 function setTheme(dark) {
   document.documentElement.classList.toggle('dark',dark);
-  el('theme').textContent = dark ? 'Светлая тема' : 'Тёмная тема';
+  el('theme').textContent = dark ? tr('Светлая тема') : tr('Тёмная тема');
 }
 try { setTheme(localStorage.getItem('reader-theme') === 'dark'); } catch {}
 el('theme').onclick = () => {

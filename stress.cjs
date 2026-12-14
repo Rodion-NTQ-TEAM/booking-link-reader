@@ -85,7 +85,7 @@ async function browserLoad() {
     await page.evaluate(()=>localStorage.setItem('reader-history',JSON.stringify([null, {}, ...Array(10000).fill('invalid')])));
     await page.reload();
     assert.equal(await page.locator('#history button').count(),0);
-    await page.click('summary');
+    await page.click('#single summary');
     await page.check('#remember');
     for (let n=1;n<=12;n++) {
       await page.fill('#url',root+'nights='+n);
@@ -173,6 +173,16 @@ async function browserLoad() {
     await page.click('#totals button:last-child');
     assert.match(await page.innerText('#entries'),/Повтор строки 2\b/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.click('#rulesToggle');
+    await page.fill('#ruleRate','77');
+    await page.click('#rulesForm .primary');
+    await page.waitForSelector('#totals button:nth-child(6)');
+    assert.deepEqual(await page.locator('#totals strong').allTextContents(),['10000','0','9998','2','5000','9998']);
+    await page.click('#totals button:last-child');
+    assert.equal(await page.evaluate(()=>makeReport(filtered)[1].rows.length),9998);
+    await page.click('#rulesActive button');
+    await page.waitForSelector('#totals strong');
+    assert.deepEqual(await page.locator('#totals strong').allTextContents(),['10000','0','0','10000','5000']);
     await page.evaluate(()=>{
       document.getElementById('runBatch').click();
       document.getElementById('clearBatch').click();
@@ -190,6 +200,13 @@ async function browserLoad() {
     await page.locator('#single details').evaluate(node=>node.open=true);
     await page.check('#remember');
     assert.match(await page.innerText('#historyStatus'),/недоступно/);
+    await page.click('#rulesToggle');
+    await page.selectOption('#template','1');
+    await page.fill('#ruleName','Offline');
+    await page.click('#saveRule');
+    assert.match(await page.innerText('#ruleNotice'),/недоступно/);
+    await page.click('#rulesForm .primary');
+    assert.match(await page.innerText('#report'),/Кампания · Нужен промокод/);
     await page.fill('#url',root+'adults=2');
     assert.match(await page.innerText('#stay'),/Взрослых/);
     assert.deepEqual(errors,[]);

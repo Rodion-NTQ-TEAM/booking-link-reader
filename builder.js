@@ -1,3 +1,4 @@
+if (typeof module!=='undefined') var tr=require('./locale').tr;
 // All paths through the editor use the same validation as the single-link report.
 const parseBooking = typeof module==='undefined' ? readLink : require('./reader').readLink;
 const editableKeys = [
@@ -23,7 +24,7 @@ function readDraft(raw) {
   const address=queryAt<0 ? main : main.slice(0,queryAt);
   const query=queryAt<0 ? '' : main.slice(queryAt+1);
   try { decodeURIComponent(query); }
-  catch { throw Error('Исправьте кодировку исходной ссылки перед редактированием.'); }
+  catch { throw Error(tr('Исправьте кодировку исходной ссылки перед редактированием.')); }
   const values={};
   let index=0;
   const parts=query.split('&').map(rawPart=>{
@@ -31,16 +32,16 @@ function readDraft(raw) {
     const {key,value}=report.rows[index++];
     const name=editKey(key);
     if (!name) {
-      if (key.trim().toLowerCase()===promoKey) throw Error('Исправьте имя промокода на promo-code-plain.');
+      if (key.trim().toLowerCase()===promoKey) throw Error(tr('Исправьте имя промокода на promo-code-plain.'));
       return {rawPart};
     }
-    if (Object.hasOwn(values,name)) throw Error('У поля '+name+' несколько значений. Оставьте одно в исходном адресе.');
-    if (/[\r\n]/.test(value)) throw Error('Уберите переносы строк из значения '+name+'.');
-    if (name==='date' && value && !validInputDate(value)) throw Error('Исправьте дату заезда в исходном адресе.');
+    if (Object.hasOwn(values,name)) throw Error(tr('У поля ')+name+tr(' несколько значений. Оставьте одно в исходном адресе.'));
+    if (/[\r\n]/.test(value)) throw Error(tr('Уберите переносы строк из значения ')+name+'.');
+    if (name==='date' && value && !validInputDate(value)) throw Error(tr('Исправьте дату заезда в исходном адресе.'));
     values[name]=value;
     return {rawPart,key,name};
   });
-  if (values.date && values[offsetKey]) throw Error('Оставьте в адресе только дату или только смещение заезда.');
+  if (values.date && values[offsetKey]) throw Error(tr('Оставьте в адресе только дату или только смещение заезда.'));
   const rest=parts.filter(p=>!p.name && p.rawPart).map(p=>p.rawPart);
   const base=address+(rest.length ? '?'+rest.join('&') : '')+fragment;
   return {original,base,address,parts,fragment,values};
@@ -52,7 +53,7 @@ function validInputDate(value) {
     Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)===value;
 }
 
-function buildBooking(draft, values) {
+function buildBooking(draft, values, rules=null) {
   const supplied = new Map();
   for (const name of editableKeys) {
     let value=values[name] ?? '';
@@ -82,18 +83,18 @@ function buildBooking(draft, values) {
   }
   const compose=rows=>draft.address+(rows.length ? '?'+rows.join('&') : '')+draft.fragment;
   const url=compose(parts);
-  const report=parseBooking(url);
+  const report=parseBooking(url,undefined,rules);
   const errors=new Set(report.errors);
   if (report.rows.some(row=>row.key==='tl-room') && values['be-room'])
-    errors.add('Адрес уже содержит tl-room. Проверьте категорию номера и оставьте один параметр.');
+    errors.add(tr('Адрес уже содержит tl-room. Проверьте категорию номера и оставьте один параметр.'));
   if (report.rows.some(row=>row.key==='arrival-day-of-week') && (values.date || values[offsetKey]))
-    errors.add('В адресе уже указан день недели заезда. Уберите его перед выбором даты или смещения.');
-  if (values.date && values[offsetKey]) errors.add('Выберите один способ указать заезд.');
+    errors.add(tr('В адресе уже указан день недели заезда. Уберите его перед выбором даты или смещения.'));
+  if (values.date && values[offsetKey]) errors.add(tr('Выберите один способ указать заезд.'));
   if (values[offsetKey] && !/^[+\-]?\d+$/.test(values[offsetKey]))
-    errors.add('Укажите смещение целым числом дней, например 2.');
+    errors.add(tr('Укажите смещение целым числом дней, например 2.'));
   if (values['children-age'] && Number(values.children)!==values['children-age'].split(',').length)
-    errors.add('Укажите количество детей и по одному возрасту для каждого ребёнка.');
-  if (values[promoKey] && !values[promoKey].trim()) errors.add('Промокод не может состоять из пробелов.');
+    errors.add(tr('Укажите количество детей и по одному возрасту для каждого ребёнка.'));
+  if (values[promoKey] && !values[promoKey].trim()) errors.add(tr('Промокод не может состоять из пробелов.'));
   return {url,preview:compose(previewParts),report,errors:[...errors]};
 }
 if (typeof module!=='undefined') module.exports={readDraft,buildBooking};
