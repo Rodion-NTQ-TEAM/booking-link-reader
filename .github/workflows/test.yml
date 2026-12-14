@@ -21,11 +21,9 @@ jobs:
       - run: npm run extension
       - run: npm run stress
   compatibility:
-    runs-on: ubuntu-latest
-    # Match the playwright-core version in package-lock.json.
-    container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
-      options: --ipc=host
+    # Check native Windows file URLs as well as the Linux Chromium build.
+    runs-on: windows-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -36,6 +34,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      - run: npx playwright-core install ${{ matrix.engine }}
+        timeout-minutes: 4
       - run: npm run browser
         env:
           TEST_BROWSER: ${{ matrix.engine }}
