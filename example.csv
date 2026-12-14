@@ -1,6 +1,6 @@
 Кампания;Ссылка
-Семейный тариф;https://hotel.example/booking/?nights=3&adults=2&children=2&children-age=4,9
-Проверить возраст;https://hotel.example/booking/?nights=3&adults=2&children=2
-Ошибка даты;https://hotel.example/booking/?date=2027-02-29&nights=3
-Повтор;https://hotel.example/booking/?nights=3&adults=2&children=2&children-age=4,9
+Семейный тариф;https://hotel.example/booking/?nights=3&adults=2&children=2&children-age=4,9&utm_campaign=family
+Проверить возраст;https://park.example/booking/?nights=3&adults=2&children=2&utm_campaign=winter
+Ошибка даты;https://park.example/booking/?date=2027-02-29&nights=3&utm_campaign=winter
+Повтор;https://hotel.example/booking/?nights=3&adults=2&children=2&children-age=4,9&utm_campaign=family
 Два тарифа;https://hotel.example/booking/?be-offer=42&special-offer=81

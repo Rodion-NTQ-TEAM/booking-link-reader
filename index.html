@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Booking Link Reader · Проверка ссылки</title>
-<link rel="stylesheet" href="style.css?v=040">
+<link rel="stylesheet" href="style.css?v=050">
 </head>
 <body>
 <main>
@@ -93,6 +93,18 @@
 <p id="batchNotice" role="status"></p>
 <section id="batchReport" hidden aria-label="Результаты проверки">
 <div id="totals" role="group" aria-label="Фильтр по результату"></div>
+<div id="exports">
+<div class="result-head">
+<h2 id="exportTitle">Отчёт</h2>
+<div class="bar"><button id="saveCsv">Скачать CSV</button><button id="saveExcel" class="primary">Скачать Excel</button><button id="copySupport">Сводка для поддержки</button></div>
+</div>
+<label><input id="includeNames" type="checkbox"> Показать в аналитике и файлах домены и названия UTM-кампаний</label>
+<p class="hint">Файлы включают все страницы выбранного фильтра. Сводка для поддержки всегда без названий и ссылок.</p>
+<div id="exportStatus" role="status"></div>
+<textarea hidden readonly id="supportText" rows="6" aria-label="Сводка для поддержки"></textarea>
+<details id="insights"><summary>Аналитика по сайтам, кампаниям и замечаниям</summary>
+<div id="breakdown"></div></details>
+</div>
 <p id="range"></p>
 <div id="entries"></div>
 <div class="bar" id="pager"><button id="prevBatch">Назад</button><button id="nextBatch">Далее</button></div>
@@ -101,5 +113,7 @@
 <footer>Разбор выполняется в браузере. Цены, доступность и применение промокода проверяйте в модуле отеля.
 <a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a></footer>
 </main><script src="reader.js?v=040"></script><script src="ui.js?v=040"></script><script src="compare.js?v=040"></script>
-<script src="batch.js?v=040"></script><script src="batch-ui.js?v=040"></script>
+<script src="batch.js?v=050"></script><script src="vendor/fflate-0.8.4.js"></script>
+<script src="reports.js?v=050"></script><script src="workbook.js?v=050"></script>
+<script src="batch-ui.js?v=050"></script>
 </body></html>

@@ -142,6 +142,16 @@ async function browserLoad() {
     console.log('10000 CSV rows including file import and first page:',Math.round(performance.now()-loaded),'ms');
     assert.deepEqual(await page.locator('#totals strong').allTextContents(),['10000','0','0','10000','5000']);
     assert.equal(await page.locator('.batchRow').count(),25);
+    const metrics=await page.evaluate(()=>{
+      const start=performance.now();
+      const report=makeReport(filtered);
+      const csv=csvText(report);
+      const xlsx=workbook(report);
+      return {ms:Math.round(performance.now()-start),lines:csv.split('\r\n').length-2,bytes:xlsx.length};
+    });
+    assert.equal(metrics.lines,10000);
+    assert.ok(metrics.bytes>10000);
+    console.log('Combined CSV and Excel export:',metrics);
     await page.click('#nextBatch');
     assert.match(await page.innerText('#range'),/26–50/);
     await page.click('#prevBatch');
@@ -156,13 +166,13 @@ async function browserLoad() {
     assert.equal(await page.locator('.batchRow').count(),5);
     await page.evaluate(root=>localStorage.setItem('reader-history',JSON.stringify([root+'promo-code-plain=PRIVATE'])),root);
     await page.reload();
-    await page.locator('details').evaluate(node=>node.open=true);
+    await page.locator('#single details').evaluate(node=>node.open=true);
     await page.click('#history button');
     assert.doesNotMatch(await page.innerText('body'),/PRIVATE/);
     assert.doesNotMatch(await page.inputValue('#url'),/PRIVATE/);
     await page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('Storage disabled');}}));
     await page.reload();
-    await page.locator('details').evaluate(node=>node.open=true);
+    await page.locator('#single details').evaluate(node=>node.open=true);
     await page.check('#remember');
     assert.match(await page.innerText('#historyStatus'),/недоступно/);
     await page.fill('#url',root+'adults=2');

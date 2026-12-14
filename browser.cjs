@@ -171,12 +171,31 @@ async function accessibility(page) {
  await page.click('#batchMode');
  await page.click('#sampleBatch');
  await page.click('#hideBatch');
+ await page.click('#insights summary');
+ await page.locator('.groupStats').first().waitFor();
+ assert.doesNotMatch(await page.innerText('#breakdown'),/park\.example|winter/);
+ await page.check('#includeNames');
+ assert.match(await page.innerText('#breakdown'),/park\.example/);
+ assert.match(await page.innerText('#breakdown'),/winter/);
+ await page.click('#copySupport');
+ assert.doesNotMatch(await page.evaluate(()=>window.copied),/park\.example|family|winter/);
+ await page.uncheck('#includeNames');
+ if (width===1280) {
+   for (const [id,extension] of [['saveCsv','csv'],['saveExcel','xlsx']]) {
+     const [file]=await Promise.all([page.waitForEvent('download'),page.click('#'+id)]);
+     assert.equal(file.suggestedFilename(),'booking-report.'+extension);
+     assert.equal(await file.failure(),null);
+     if (process.env.EXPORT_TEST) await file.saveAs(process.env.EXPORT_TEST+'/sample.'+extension);
+   }
+ }
  assert.ok(await page.locator('#bulk').isHidden());
  assert.deepEqual(await page.locator('#totals strong').allTextContents(),['5','1','2','2','1']);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await accessibility(page);
  if(process.env.SCREENSHOTS)await page.screenshot({path:'batch-'+width+'.png',fullPage:true});
  await page.click('#totals button:last-child');
+ assert.match(await page.innerText('#exportTitle'),/— 1$/);
+ assert.ok(await page.locator('#supportText').isHidden());
  assert.match(await page.innerText('#entries'),/Повтор строки 1/);
  await page.setInputFiles('#csv',{name:'hotel.csv',mimeType:'text/csv',buffer:Buffer.from('Отель;URL;Вторая\nA;https://hotel.example/?promo-code-plain=SECRET;wrong\nB;;other')});
  await page.locator('#column').waitFor();

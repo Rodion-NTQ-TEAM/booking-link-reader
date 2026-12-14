@@ -133,6 +133,22 @@ details label { display:block; margin-block:15px }
 .batchRow .badge { width:fit-content; margin:0 }
 #pager { justify-content:space-between; margin-top:12px }
 #batch button:disabled { opacity:.55; cursor:default }
+#exports { margin-top:18px; padding:16px; border-radius:12px; background:var(--bg); font-size:14px }
+#exports h2 { margin:0; font-size:17px }
+#exports .hint { margin:5px 0 }
+#exportStatus:not(:empty) { color:var(--accent); margin:10px 0 }
+#insights { padding:12px; margin-top:12px }
+#insights summary { color:var(--accent); font-weight:600 }
+#breakdown { display:grid; grid-template-columns:1fr 1fr 1.4fr; gap:20px; color:var(--ink); overflow-wrap:anywhere }
+.groupStats { min-width:0 }
+.groupStats h3 { font-size:15px; margin:16px 0 6px }
+.statLine { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 6px; border-top:1px solid var(--line); padding:8px 0 }
+.statLine small { grid-column:1/-1; font-size:13px }
+@media(max-width:800px) {
+  #breakdown { grid-template-columns:minmax(0,1fr); gap:4px }
+  #exports { padding:12px }
+  #exports button { padding:8px; flex-grow:1 }
+}
 @media(max-width:800px) {
   #totals { grid-template-columns:repeat(2,minmax(0,1fr)) }
   #totals button:first-child { grid-column:1/-1 }

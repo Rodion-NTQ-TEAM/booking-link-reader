@@ -88,6 +88,9 @@ function checkEntry({line,url},seen) {
   try {
     const report=readBatchLink(url);
     result.site=new URL(url).hostname;
+    const campaigns=new Set(report.rows.filter(row=>row.key==='utm_campaign').map(row=>row.value.trim()).filter(Boolean));
+    result.campaign=campaigns.size>1 ? null : [...campaigns][0];
+    result.notes=report.notes;
     result.status=report.errors.length ? 'error' :
       report.warnings.length || report.unknown || !report.hasBooking ? 'warning' : 'ok';
     result.message=report.errors[0] || report.notes[0] || report.verdict;

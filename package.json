@@ -2,7 +2,7 @@
   "name": "booking-link-reader",
   "private": true,
   "scripts": {
-    "test": "node --test test.js checks.test.js batch.test.js",
+    "test": "node --test test.js checks.test.js batch.test.js reports.test.js",
     "browser": "node browser.cjs",
     "stress": "node stress.cjs"
   },

@@ -18,6 +18,12 @@ function invalidate() {
   el('batchReport').hidden=true;
   el('entries').replaceChildren();
   el('totals').replaceChildren();
+  el('breakdown').replaceChildren();
+  el('includeNames').checked=false;
+  el('insights').open=false;
+  el('supportText').value='';
+  el('supportText').hidden=true;
+  el('exportStatus').textContent='';
   el('runBatch').disabled=false;
 }
 function resetList() {
@@ -137,6 +143,63 @@ function changePage(delta) {
 }
 el('prevBatch').onclick=()=>changePage(-1);
 el('nextBatch').onclick=()=>changePage(1);
+function refreshAnalytics() {
+  const box=el('breakdown');
+  box.replaceChildren();
+  el('exportStatus').textContent='';
+  el('supportText').hidden=true;
+  el('supportText').value='';
+  el('exportTitle').textContent='Строк в отчёте — '+filtered.length;
+  for (const id of ['saveExcel','saveCsv','copySupport']) el(id).disabled=!filtered.length;
+  el('insights').hidden=!filtered.length;
+  if (!el('insights').open || !filtered.length) return;
+  const sheets=makeReport(filtered,el('includeNames').checked);
+  for (const sheet of sheets.slice(2)) {
+    const block=add(box,'div','','groupStats');
+    add(block,'h3',sheet.name+' · '+sheet.rows.length);
+    if (!sheet.rows.length) add(block,'p','Замечаний нет');
+    for (const [name,n,errors,warnings] of sheet.rows.slice(0,5)) {
+      const line=add(block,'div','','statLine');
+      add(line,'span',name);
+      add(line,'strong',String(n));
+      if (errors!==undefined) add(line,'small','Ошибки — '+errors+' · Проверить — '+warnings,'hint');
+    }
+    if (sheet.rows.length>5) add(block,'small','Показаны первые 5. Полная таблица есть в Excel.','hint');
+  }
+}
+el('insights').ontoggle=refreshAnalytics;
+el('includeNames').onchange=refreshAnalytics;
+function downloadReport(excel) {
+  const notice=el('exportStatus');
+  try {
+    const report=makeReport(filtered,el('includeNames').checked);
+    const type=excel ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv;charset=utf-8';
+    const file=new Blob([excel ? workbook(report) : csvText(report)],{type});
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(file);
+    link.download='booking-report'+(excel?'.xlsx':'.csv');
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    notice.textContent='Подготовлен '+(excel?'Excel':'CSV')+' · строк — '+filtered.length+'.';
+  } catch(error) { notice.textContent=error.message; }
+}
+el('saveExcel').onclick=()=>downloadReport(true);
+el('saveCsv').onclick=()=>downloadReport(false);
+el('copySupport').onclick=async()=>{
+  const field=el('supportText');
+  const text=supportText(makeReport(filtered));
+  field.value=text;
+  field.hidden=false;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (field.value===text) el('exportStatus').textContent='Сводка скопирована.';
+  } catch {
+    if (field.value!==text) return;
+    field.focus();
+    field.select();
+    el('exportStatus').textContent='Скопируйте выделенную сводку вручную.';
+  }
+};
 function showBatch() {
   const totals=el('totals');
   for (const [key,label] of Object.entries(labels)) {
@@ -149,10 +212,12 @@ function showBatch() {
       for (const b of totals.children) b.setAttribute('aria-pressed',String(b===button));
       filtered=rows;
       pageIndex=0;
+      refreshAnalytics();
       renderPage();
     };
   }
   filtered=results;
+  refreshAnalytics();
   renderPage();
   el('batchReport').hidden=false;
 }
@@ -183,7 +248,9 @@ el('batchForm').onsubmit=event=>{event.preventDefault();runBatch();};
 el('sampleBatch').onclick=()=>{
   resetList();
   el('hideBatch').hidden=false;
-  bulk.value=[examples[0].url,base+'&children=2',base+'&date=2027-02-29',examples[0].url,examples[3].url].join('\n');
+  const family=examples[0].url+'&utm_campaign=family';
+  const winter=base.replace('hotel.example','park.example')+'&utm_campaign=winter';
+  bulk.value=[family,winter+'&children=2',winter+'&date=2027-02-29',family,examples[3].url].join('\n');
   runBatch();
 };
 if (location.hash==='#batch') { mode(false,true); el('sampleBatch').click(); }
