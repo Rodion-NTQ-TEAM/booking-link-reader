@@ -27,7 +27,13 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - run: npx playwright-core install --with-deps ${{ matrix.engine }}
+      - name: Install browser and retry once on a stalled download
+        timeout-minutes: 10
+        run: |
+          install_browser() {
+            timeout --kill-after=15s 4m npx playwright-core install --with-deps "${{ matrix.engine }}"
+          }
+          install_browser || install_browser
       - run: npm run browser
         env:
           TEST_BROWSER: ${{ matrix.engine }}
