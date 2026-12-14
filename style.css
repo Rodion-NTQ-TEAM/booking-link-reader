@@ -133,6 +133,44 @@ details label { display:block; margin-block:15px }
 .batchRow .badge { width:fit-content; margin:0 }
 #pager { justify-content:space-between; margin-top:12px }
 #batch button:disabled { opacity:.55; cursor:default }
+#presets { margin:0 0 16px }
+#clearDraft { margin-left:auto }
+.builderLayout { display:grid; grid-template-columns:1.24fr 1fr; align-items:start; gap:16px }
+.builderLayout>* { min-width:0 }
+#builderForm input,#arrivalKind { display:block; font:inherit; font-size:16px; font-weight:400; color:var(--ink); background:var(--bg); width:100%; min-width:0; height:44px; margin-top:5px; border:1px solid var(--line); border-radius:8px; padding:8px }
+#builderForm input:focus-visible,#arrivalKind:focus-visible { outline:2px solid var(--accent); outline-offset:1px }
+#builderForm input[aria-invalid=true] { border-color:var(--bad) }
+#builderForm fieldset { border:0; padding:0; margin:18px 0; min-width:0 }
+#builderForm legend { width:100%; padding:0 0 8px; border-bottom:1px solid var(--line); font-size:17px; font-weight:650 }
+.builderFields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px }
+.builderFields .wide { grid-column:1/-1 }
+#utmPanel { padding:12px; background:var(--bg); color:var(--ink) }
+#utmPanel input { background:var(--card) }
+#utmPanel label { margin:0 }
+#utmPanel summary { color:var(--accent); font-weight:600 }
+#builder p { margin:8px 0 0; font-size:14px }
+#fillDraft { margin-top:10px }
+#draftCard { position:sticky; top:14px; overflow-wrap:anywhere; border-top:4px solid var(--accent) }
+#draftCard label { font-weight:600; font-size:14px }
+#draftStatus p { padding:9px 12px; border-radius:8px }
+#draftSummary { margin:14px 0; font-size:14px }
+#draftSummary div { display:flex; justify-content:space-between; gap:12px }
+#draftSummary dd { text-align:right }
+#draftCard button:disabled { opacity:.55; cursor:default }
+#draftUrl { font-size:14px }
+#promoHint { padding-bottom:12px }
+#draftFeedback { color:var(--accent) }
+@media(max-width:800px) {
+  .builderLayout { grid-template-columns:minmax(0,1fr) }
+  #draftCard { position:static }
+  #presets button { font-size:13px; padding-inline:8px }
+  .modes { display:grid; grid-template-columns:1fr 1fr; width:100% }
+}
+@media(max-width:400px) {
+  #clearDraft { margin-left:0 }
+  #builderForm label { font-size:13px }
+  #builderForm input,#arrivalKind { padding-inline:5px }
+}
 #exports { margin-top:18px; padding:16px; border-radius:12px; background:var(--bg); font-size:14px }
 #exports h2 { margin:0; font-size:17px }
 #exports .hint { margin:5px 0 }

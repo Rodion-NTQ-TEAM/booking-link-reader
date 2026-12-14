@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright-core');
 const {readLink,compareLinks,restoreLink,recoverable} = require('./reader');
+const {readDraft,buildBooking}=require('./builder');
 const root = 'https://hotel.example/?';
 const parse = query => readLink(root+query,'2026-12-12');
 const times = [];
@@ -33,6 +34,20 @@ for (let i=0;i<10000;i++) {
   assert.ok(result.remaining.some(c=>c.key==='adults'));
 }
 console.log('10000 selective restorations passed');
+const draft=readDraft(root+'room-type=123&source=mail%20list#form');
+const builderStart=performance.now();
+for (let i=0;i<10000;i++) {
+  const promo='Тест+&/%#'+i;
+  const result=buildBooking(draft,{...draft.values,'arrival-date-offset':String(i+1),
+    nights:'3',adults:'2','promo-code-plain':promo,utm_campaign:'sale'+i});
+  assert.equal(result.errors.length,0);
+  assert.ok(result.url.includes('source=mail%20list'));
+  const roundTrip=readDraft(result.url);
+  assert.equal(roundTrip.values['promo-code-plain'],promo);
+  assert.equal(roundTrip.values['arrival-date-offset'],'+'+(i+1));
+  assert.equal(buildBooking(roundTrip,roundTrip.values).url,result.url);
+}
+console.log('10000 builds, imports and rebuilds:',Math.round(performance.now()-builderStart),'ms');
 
 const hotels = require('./hotel-links.json').flatMap(site=>site.links.map(url=>readLink(url)));
 let comparisons=0, filled=0;

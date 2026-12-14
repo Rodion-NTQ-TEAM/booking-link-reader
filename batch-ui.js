@@ -2,7 +2,7 @@ const bulk=el('bulk'), batchNotice=el('batchNotice');
 const labels={all:'Всего',error:'Ошибки',warning:'Проверить',ok:'Без замечаний',duplicate:'Повторы'};
 const pageSize=25;
 let revision=0, uploaded=null, table=null, results=[], filtered=[], pageIndex=0;
-el('batchMode').onclick=()=>mode(false,true);
+el('batchMode').onclick=()=>mode('batch');
 function hideBatchInput(hidden) {
   bulk.hidden=hidden;
   bulk.labels[0].hidden=hidden;
@@ -123,7 +123,7 @@ function renderPage() {
       const open=add(row,'button','Разобрать');
       open.setAttribute('aria-label','Разобрать строку '+item.line);
       open.onclick=()=>{
-        mode(false);
+        mode('single');
         masked=true;
         load(item.url);
         if (el('report').hidden) input.focus();
@@ -253,4 +253,4 @@ el('sampleBatch').onclick=()=>{
   bulk.value=[family,winter+'&children=2',winter+'&date=2027-02-29',family,examples[3].url].join('\n');
   runBatch();
 };
-if (location.hash==='#batch') { mode(false,true); el('sampleBatch').click(); }
+if (location.hash==='#batch') { mode('batch'); el('sampleBatch').click(); }

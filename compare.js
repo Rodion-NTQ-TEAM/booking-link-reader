@@ -3,19 +3,18 @@ const comparison = el('comparison');
 const pairNotice = el('pairNotice');
 const base = 'https://hotel.example/booking/?adults=2&nights=3';
 
-function mode(pair,batch=false) {
+function mode(active) {
   pasteVersion++;
-  el('single').hidden = pair || batch;
-  el('batch').hidden = !batch;
-  el('pair').hidden = !pair;
-  el('batchMode').setAttribute('aria-pressed',String(batch));
-  el('singleMode').setAttribute('aria-pressed',String(!pair && !batch));
-  el('compareMode').setAttribute('aria-pressed',String(pair));
+  if (active!=='builder' && !el('builder').hidden) showDraftCode(false);
+  for (const [id,button] of [['single','singleMode'],['pair','compareMode'],['batch','batchMode'],['builder','builderMode']]) {
+    el(id).hidden=id!==active;
+    el(button).setAttribute('aria-pressed',String(id===active));
+  }
 }
-el('singleMode').onclick = () => mode(false);
+el('singleMode').onclick = () => mode('single');
 el('compareMode').onclick = () => {
   if (!el('pair').hidden) return;
-  mode(true);
+  mode('pair');
   if (masked && sources.some(field=>field.value)) hideSources(true);
   if (sources.every(field=>!field.value) && original && !masked) {
     if (examples.some(sample=>sample.url===original)) el('lost').click();

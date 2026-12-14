@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Booking Link Reader · Проверка ссылки</title>
-<link rel="stylesheet" href="style.css?v=050">
+<link rel="stylesheet" href="style.css?v=060">
 </head>
 <body>
 <main>
@@ -14,13 +14,14 @@
 <button id="singleMode" aria-pressed="true">Одна ссылка</button>
 <button id="compareMode" aria-pressed="false">Сравнить две ссылки</button>
 <button id="batchMode" aria-pressed="false">Список</button>
+<button id="builderMode" aria-pressed="false">Конструктор</button>
 </div>
 <div id="single">
 <h1>Проверка ссылки бронирования</h1>
 <form autocomplete="off">
 <label for="url">Адрес из письма или с сайта отеля</label>
 <textarea id="url" rows="2" spellcheck="false" placeholder="https://hotel.example/booking/?nights=3"></textarea>
-<div class="bar"><button class="primary">Проверить</button><button type="button" id="paste">Вставить</button><button type="button" id="reset">Очистить</button><button type="button" id="mask">Скрыть промокод</button></div>
+<div class="bar"><button class="primary">Проверить</button><button type="button" id="paste">Вставить</button><button type="button" id="reset">Очистить</button><button type="button" id="editLink">В конструктор</button><button type="button" id="mask">Скрыть промокод</button></div>
 </form>
 <div id="samples" class="bar">Примеры</div>
 <p role="status" id="notice"></p>
@@ -110,10 +111,71 @@
 <div class="bar" id="pager"><button id="prevBatch">Назад</button><button id="nextBatch">Далее</button></div>
 </section>
 </div>
+<div id="builder" hidden>
+<h1>Конструктор ссылок</h1>
+<div class="bar" id="presets">
+<button id="familyDraft">Семейный заезд</button>
+<button id="offerDraft">Промоакция</button>
+<button id="clearDraft">Очистить</button>
+</div>
+<div class="builderLayout">
+<form id="builderForm" autocomplete="off" novalidate>
+<label for="endpoint">Адрес страницы бронирования</label>
+<input id="endpoint" type="url" required spellcheck="false" placeholder="https://hotel.example/booking/" aria-describedby="baseHint">
+<p id="baseHint" class="hint">Вставьте адрес страницы отеля или готовую ссылку с параметрами.</p>
+<button type="button" id="fillDraft" hidden>Заполнить поля из ссылки</button>
+<fieldset><legend>Проживание</legend>
+<div class="builderFields">
+<label>Заезд
+<select id="arrivalKind"><option value="fixed">По дате</option><option value="offset">Через несколько дней</option></select></label>
+<label id="fixedArrival">Дата заезда<input type="date" name="date"></label>
+<label id="relativeArrival" hidden>Смещение, дней<input type="text" inputmode="numeric" name="arrival-date-offset" placeholder="2"></label>
+<label>Ночей<input type="text" inputmode="numeric" placeholder="3" name="nights"></label>
+<label>Взрослых<input type="text" inputmode="numeric" placeholder="2" name="adults"></label>
+<label>Детей<input type="text" inputmode="numeric" placeholder="0" name="children"></label>
+<label>Возраст детей<input type="text" placeholder="4, 9" name="children-age"></label>
+</div>
+</fieldset>
+<fieldset><legend>Предложение отеля</legend>
+<div class="builderFields">
+<label>ID категории номера<input type="text" name="be-room" inputmode="numeric" placeholder="1270"></label>
+<label>ID тарифа<input type="text" name="be-offer" inputmode="numeric" placeholder="439000"></label>
+<label class="wide">Промокод<input name="promo-code-plain" type="password" autocomplete="off" spellcheck="false" placeholder="Необязательно"></label>
+</div>
+</fieldset>
+<details id="utmPanel"><summary>Рекламные метки UTM</summary>
+<div class="builderFields">
+<label>Источник<input type="text" name="utm_source" placeholder="newsletter"></label>
+<label>Канал<input type="text" name="utm_medium" placeholder="email"></label>
+<label class="wide">Кампания<input type="text" name="utm_campaign" placeholder="winter_sale"></label>
+<label>Содержание<input type="text" name="utm_content" placeholder="banner"></label>
+<label>Ключевое слово<input type="text" name="utm_term" placeholder="family"></label>
+</div>
+</details>
+<p class="hint">Заполняйте только те поля, которые хотите передать в ссылке.</p>
+</form>
+<section id="draftCard" aria-labelledby="previewHeading">
+<h2 id="previewHeading">Предпросмотр</h2>
+<div id="draftStatus" role="status"></div>
+<dl id="draftSummary"></dl>
+<label for="draftUrl">Ссылка для гостя</label>
+<textarea readonly id="draftUrl" spellcheck="false" rows="5" placeholder="Здесь появится готовая ссылка"></textarea>
+<p class="hint" id="promoHint" hidden>При копировании промокод попадёт в ссылку целиком.</p>
+<div class="bar">
+<button id="copyDraft" class="primary" disabled>Скопировать ссылку</button>
+<button id="revealDraft" hidden>Показать промокод</button>
+<button id="checkDraft" disabled>Открыть разбор</button>
+<button id="compareDraft" hidden>Сравнить с исходной</button>
+</div>
+<p id="draftFeedback" role="status"></p>
+</section>
+</div>
+</div>
 <footer>Разбор выполняется в браузере. Цены, доступность и применение промокода проверяйте в модуле отеля.
 <a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a></footer>
-</main><script src="reader.js?v=040"></script><script src="ui.js?v=040"></script><script src="compare.js?v=040"></script>
+</main><script src="reader.js?v=040"></script><script src="ui.js?v=040"></script><script src="compare.js?v=060"></script>
 <script src="batch.js?v=050"></script><script src="vendor/fflate-0.8.4.js"></script>
 <script src="reports.js?v=050"></script><script src="workbook.js?v=050"></script>
-<script src="batch-ui.js?v=050"></script>
+<script src="batch-ui.js?v=060"></script>
+<script src="builder.js?v=060"></script><script src="builder-ui.js?v=060"></script>
 </body></html>

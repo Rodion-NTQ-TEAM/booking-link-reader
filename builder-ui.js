@@ -1,0 +1,159 @@
+const builderForm=el('builderForm');
+const endpoint=el('endpoint');
+const draftField=name=>builderForm.elements.namedItem(name);
+let imported=null, candidate=null;
+
+function showDraftCode(show) {
+  draftField(promoKey).type=show?'text':'password';
+  el('revealDraft').textContent=show?'Скрыть промокод':'Показать промокод';
+  el('draftUrl').value=candidate ? (show ? candidate.url : candidate.preview) : '';
+}
+function setArrivalMode() {
+  const offset=el('arrivalKind').value==='offset';
+  el('fixedArrival').hidden=offset;
+  el('relativeArrival').hidden=!offset;
+  draftField('date').disabled=offset;
+  draftField(offsetKey).disabled=!offset;
+}
+function renderDraft() {
+  const status=el('draftStatus');
+  const summary=el('draftSummary');
+  status.replaceChildren();
+  summary.replaceChildren();
+  el('draftFeedback').textContent='';
+  candidate=null;
+  el('copyDraft').disabled=true;
+  el('checkDraft').disabled=true;
+  el('compareDraft').hidden=true;
+  el('fillDraft').hidden=true;
+  el('promoHint').hidden=true;
+  el('draftUrl').value='';
+  el('revealDraft').hidden=!draftField(promoKey).value;
+  endpoint.removeAttribute('aria-invalid');
+  for (const name of editableKeys) draftField(name).removeAttribute('aria-invalid');
+  if (!endpoint.value.trim()) {
+    add(status,'p','Укажите адрес страницы бронирования или выберите пример.','info');
+    return;
+  }
+  try {
+    const source=imported && imported.base===endpoint.value ? imported : readDraft(endpoint.value);
+    if (source!==imported && Object.keys(source.values).length) {
+      el('fillDraft').hidden=false;
+      add(status,'p','В адресе уже есть параметры. Заполните из него форму, чтобы заменить текущие значения.','info');
+      return;
+    }
+    const values=Object.fromEntries(new FormData(builderForm));
+    const result=buildBooking(source,values);
+    const {report,errors}=result;
+    for (const row of report.rows) {
+      const name=editKey(row.key);
+      if (name && row.severity==='error') draftField(name).setAttribute('aria-invalid','true');
+    }
+    if (errors.length) {
+      for (const error of errors) add(status,'p',error,'error');
+    } else if (!report.hasBooking) {
+      add(status,'p','Укажите хотя бы одно условие бронирования.','info');
+    } else {
+      candidate=result;
+      el('copyDraft').disabled=false;
+      el('checkDraft').disabled=false;
+      el('compareDraft').hidden=!imported || imported.original===candidate.url;
+      el('promoHint').hidden=!values[promoKey];
+      showDraftCode(draftField(promoKey).type==='text');
+      const newAddress=imported && new URL(imported.address).origin!==new URL(result.url).origin;
+      if (newAddress) add(status,'p','Сайт изменился. Проверьте, относятся ли промокод, номер и тариф к новому отелю.','warning');
+      if (!report.notes.length && !newAddress) add(status,'p','Ссылка готова к проверке в модуле отеля','ok');
+      for (const note of report.notes) add(status,'p',note,'warning');
+    }
+    function detail(label,value) {
+      const line=add(summary,'div','');
+      add(line,'dt',label);
+      add(line,'dd',value);
+    }
+    detail('Сайт',new URL(result.url).hostname);
+    for (const row of report.rows) {
+      if (row.unknown || row.key.startsWith('utm_') || isPromo(row.key)) continue;
+      detail(row.label,row.value);
+      if (row.key==='date' && report.departure) detail('Расчётный выезд',report.departure);
+    }
+    const tags=report.rows.filter(row=>row.key.startsWith('utm_')).length;
+    if (tags) detail('UTM-меток',String(tags));
+  } catch (error) {
+    endpoint.setAttribute('aria-invalid','true');
+    add(status,'p',error.message,'error');
+  }
+}
+function openDraft(raw) {
+  let draft;
+  try { draft=raw ? readDraft(raw) : null; }
+  catch(error) { return error.message; }
+  imported=draft;
+  builderForm.reset();
+  endpoint.value=draft?.base || '';
+  for (const [name,value] of Object.entries(draft?.values || {})) draftField(name).value=value;
+  el('arrivalKind').value=draft?.values[offsetKey]?'offset':'fixed';
+  el('utmPanel').open=Object.keys(draft?.values || {}).some(key=>key.startsWith('utm_'));
+  setArrivalMode();
+  showDraftCode(false);
+  renderDraft();
+}
+el('builderMode').onclick=()=>mode('builder');
+el('editLink').onclick=()=>{
+  if (!original) { el('notice').textContent='Вставьте ссылку для редактирования.'; input.focus(); return; }
+  const error=openDraft(original);
+  if (error) { el('notice').textContent=error; return; }
+  mode('builder');
+  endpoint.focus();
+};
+el('fillDraft').onclick=()=>openDraft(endpoint.value);
+el('familyDraft').onclick=()=>openDraft(examples[0].url);
+el('offerDraft').onclick=()=>openDraft(examples[1].url);
+el('clearDraft').onclick=()=>{openDraft('');endpoint.focus();};
+el('revealDraft').onclick=()=>showDraftCode(draftField(promoKey).type==='password');
+el('draftUrl').oncopy=event=>{
+  if (candidate && candidate.url!==el('draftUrl').value) {
+    event.preventDefault();
+    el('draftFeedback').textContent='Промокод скрыт. Нажмите «Скопировать ссылку», чтобы получить полный адрес.';
+  }
+};
+builderForm.oninput=()=>{
+  setArrivalMode();
+  if (!draftField(promoKey).value) showDraftCode(false);
+  renderDraft();
+};
+builderForm.onsubmit=event=>{event.preventDefault();renderDraft();};
+el('copyDraft').onclick=async()=>{
+  const current=candidate;
+  if (!current) return;
+  try {
+    await navigator.clipboard.writeText(current.url);
+    if (current===candidate) el('draftFeedback').textContent='Ссылка скопирована.';
+  } catch {
+    if (current!==candidate) return;
+    if (el('draftUrl').value!==current.url) {
+      el('draftFeedback').textContent='Буфер недоступен. Покажите промокод перед ручным копированием.';
+    } else {
+      el('draftUrl').focus();
+      el('draftUrl').select();
+      el('draftFeedback').textContent='Скопируйте выделенную ссылку вручную.';
+    }
+  }
+};
+el('checkDraft').onclick=()=>{
+  if (!candidate) return;
+  masked=true;
+  load(candidate.url);
+  mode('single');
+  el('report').focus();
+  el('single').scrollIntoView();
+};
+el('compareDraft').onclick=()=>{
+  if (!candidate || !imported) return;
+  setPair(imported.original,candidate.url);
+  hideSources(true);
+  mode('pair');
+  comparison.focus();
+  el('pair').scrollIntoView();
+};
+openDraft(location.hash==='#builder' ? examples[0].url : '');
+if (location.hash==='#builder') mode('builder');
