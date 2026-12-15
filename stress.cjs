@@ -98,6 +98,20 @@ async function browserLoad() {
     await page.uncheck('#remember');
     await other.waitForFunction(()=>!document.getElementById('remember').checked,null,{timeout:5000});
     assert.equal(await other.locator('#history button').count(),0);
+    // Issue writes in both tabs without waiting for the storage events between clicks.
+    for (let i=0;i<100;i++) {
+      await Promise.all([page,other].map((tab,j)=>tab.evaluate(name=>{
+        const select=document.querySelector('#template');
+        select.selectedIndex=1;
+        select.dispatchEvent(new Event('change'));
+        document.querySelector('#ruleName').value=name;
+        document.querySelector('#saveRule').click();
+      },'test-'+i+'-'+j)));
+    }
+    await page.reload();
+    const saved=await page.locator('#template option').allTextContents();
+    assert.equal(new Set(saved.filter(name=>name.startsWith('test-'))).size,200);
+    console.log('200 distinct template writes across two tabs survived reload.');
     await other.close();
     await page.fill('#url',root+'x='+'я'.repeat(65536));
     assert.match(await page.innerText('#notice'),/65 536/);

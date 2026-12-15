@@ -7,6 +7,7 @@ const fields = new Map([
   ['room-type',tr('Категория номера')], ['promo-code-plain',tr('Промокод')]
 ]);
 
+const bookingKeys = new Set([...fields.keys(),'tl-room']);
 const examples = [
   [tr('Семейный заезд'),'date='+(new Date().getFullYear()+1)+'-02-13&nights=3&adults=2&children=2&children-age=4,9&room-type=120&special-offer=42'],
   [tr('Промоакция'),'be-offer=42&arrival-date-offset=%2B2&nights=3&promo-code-plain=WEEKEND&utm_source=email'],
@@ -19,8 +20,30 @@ function localDate() {
   return new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,10);
 }
 
+function validInputDate(value) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(value) || value.startsWith('0000')) return false;
+  const date=new Date(value+'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)===value;
+}
+
 function isPromo(key) {
   return key.trim().toLowerCase() === 'promo-code-plain';
+}
+
+function needsMask(row) {
+  return row.suspect || isPromo(row.key);
+}
+
+// Inspect the original separators. An encoded "=" can belong to a legitimate value.
+function checkSeparator(key,value,raw) {
+  const clean=key.trim().toLowerCase();
+  const htmlKey=clean.replace(/^(?:amp;)+/,'');
+  if (clean!==htmlKey && (bookingKeys.has(htmlKey) || htmlKey.startsWith('utm_')))
+    return tr('В ссылке остался HTML-разделитель &amp;. Сверьте адрес с оригиналом и замените его на & между параметрами.');
+  if (!bookingKeys.has(clean) || isPromo(clean) || !value.includes('=')) return;
+  const joined=/^[+ -]?\d+(?:[-,]\d+)*([a-z][a-z_-]*)=/i.exec(value);
+  if (joined && bookingKeys.has(joined[1].toLowerCase()) && raw.indexOf('=',raw.indexOf('=')+1)>=0)
+    return tr('Похоже, между параметрами пропущен знак &. Проверьте разделители в исходной ссылке.');
 }
 
 const MAX_LINK_LENGTH = 65536;
@@ -58,7 +81,8 @@ function readLink(input, today = localDate(), rules=null) {
     for (const key of keys)
       if (severity.get(key) !== 'error') severity.set(key, list === errors ? 'error' : 'warning');
   }
-  let validDate = false;
+  let validDate = false, separatorIssue;
+  const parts=url.search.slice(1).split('&').filter(Boolean);
   try { decodeURIComponent(url.search); }
   catch { issue(errors, [], tr('Повреждённая кодировка. Скопируйте исходную ссылку заново, часть текста могла потеряться.')); }
   for (const [key,value] of url.searchParams) {
@@ -74,6 +98,12 @@ function readLink(input, today = localDate(), rules=null) {
     const label = fields.get(key) ?? (key === 'tl-room' ? tr('Категория номера') : null);
     const unknown = !label && !key.startsWith('utm_');
     const row = {key,value,label:label ?? (unknown ? tr('Неизвестный параметр') : tr('Метка кампании')),unknown};
+    const problem=checkSeparator(key,value,parts[rows.length]);
+    if (problem) {
+      row.suspect=true;
+      separatorIssue ??= problem;
+      issue(warnings,[key],problem);
+    }
     rows.push(row);
     if (!label) {
       if (unknown && key.length <= 24) {
@@ -97,8 +127,7 @@ function readLink(input, today = localDate(), rules=null) {
     if (key === 'arrival-day-of-week')
       issue(warnings, [key], tr('Сверьте день недели заезда в модуле отеля. Формат arrival-day-of-week не проверен.'));
     if (key === 'date') {
-      const date = new Date(value+'T00:00:00Z');
-      if (!/^\d{4}-\d\d-\d\d$/.test(value) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==value)
+      if (!validInputDate(value))
         issue(errors, [key], tr('Дата заезда некорректна. Проверьте календарь и формат ГГГГ-ММ-ДД.'));
       else {
         validDate = true;
@@ -112,7 +141,7 @@ function readLink(input, today = localDate(), rules=null) {
   }
   for (const [label,distinct] of values)
     if (distinct.size > 1) issue(warnings, rows.filter(r=>r.label===label).map(r=>r.key), tr('Устраните противоречие в поле «')+label+tr('».'), tr('Разные значения для поля «') + label + tr('». Оставьте одно значение.') +
-      (label === tr('Промокод') ? '' : tr(' Получены ') + [...distinct].join(', ')));
+      (label === tr('Промокод') || separatorIssue ? '' : tr(' Получены ') + [...distinct].join(', ')));
   if (url.hash) issue(warnings, [], tr('Часть адреса после # отделена от параметров запроса.'));
   function single(key) {
     const group = values.get(fields.get(key));
@@ -145,7 +174,7 @@ function readLink(input, today = localDate(), rules=null) {
   if (!hasBooking) diagnostics.add(tr('Сверьте параметры проживания с исходным предложением.'));
   if (unknown) diagnostics.add(tr('Есть неизвестные параметры. Уточните их назначение.'));
   const brief = [tr('Проверка ссылки бронирования'), verdict, ...diagnostics, hint].join('\n');
-  return {address:url.origin+url.pathname, fragment:url.hash, rows, warnings, errors, departure, verdict, hint, brief, hasBooking, unknown, notes:[...diagnostics],violations};
+  return {address:url.origin+url.pathname, fragment:url.hash, rows, warnings, errors, departure, verdict, hint, brief, hasBooking, unknown, notes:[...diagnostics],violations,separatorIssue};
 }
 
 function oneEdit(a,b) {
@@ -238,8 +267,10 @@ function compareLinks(before, after) {
     changes.some(c=>c.group === tr('Бронирование')) ? tr('Изменились параметры бронирования') :
     before.fragment !== after.fragment ? tr('Изменился фрагмент после #') :
     tr('Есть различия в дополнительных параметрах');
+  const hiddenKeys=new Set([...before.rows,...after.rows].filter(needsMask).map(row=>row.key));
   const lines = new Map();
   for (const change of changes) {
+    if (hiddenKeys.has(change.key) || hiddenKeys.has(change.newKey)) change.masked=true;
     const line = change.newKey ? change.status+' · '+change.label+' ('+change.key+' → '+change.newKey+')' :
       change.group === tr('Формат ссылки') ? tr('Изменена запись поля «')+change.label+tr('»') : change.status+' · '+change.label;
     if (change.group === tr('Формат ссылки') && lines.has(line)) continue;
@@ -253,7 +284,7 @@ function compareLinks(before, after) {
 }
 
 function recoverable(before, after) {
-  if (before.address !== after.address || before.errors.length || after.errors.length) return [];
+  if (before.address !== after.address || before.errors.length || after.errors.length || before.separatorIssue || after.separatorIssue) return [];
   const counts = new Map();
   for (const row of before.rows) counts.set(row.label,(counts.get(row.label)||0)+1);
   return before.rows.filter(row=>{
@@ -298,4 +329,4 @@ function restoreLink(before, target, keys) {
     throw Error(report.notes.join(' ') || tr('Проверьте совместимость выбранных полей.'));
   return {url, report, remaining:compareLinks(before,report).changes};
 }
-if (typeof module !== 'undefined') module.exports = {readLink, examples, isPromo, compareLinks, recoverable, restoreLink};
+if (typeof module !== 'undefined') module.exports = {readLink, examples, isPromo, compareLinks, recoverable, restoreLink, bookingKeys, validInputDate};

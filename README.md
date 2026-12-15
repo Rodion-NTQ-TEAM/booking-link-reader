@@ -1,6 +1,6 @@
 # Booking Link Reader
 
-[Открыть приложение](https://rodion-ntq-team.github.io/booking-link-reader/) · [Скачать v1.0.0](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/tag/v1.0.0) · [Мобильный экран](demo-360.png) · [English](#english)
+[Открыть приложение](https://rodion-ntq-team.github.io/booking-link-reader/) · [Скачать последнюю версию](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/latest) · [Мобильный экран](demo-360.png) · [English](#english)
 
 Booking Link Reader помогает маркетологу отеля проверить рассылку перед отправкой. Если в готовом письме потерялся промокод, изменился тариф или сократился срок проживания, приложение покажет, где именно различаются ссылки. Проверка выполняется в браузере без загрузки гостевых адресов на сервер.
 
@@ -30,9 +30,11 @@ Booking Link Reader помогает маркетологу отеля пров�
 
 «Сохранить на устройстве» записывает имя шаблона и условия в хранилище браузера. Вместо значения промокода сохраняется только требование его наличия. «Применить» включает проверку до отключения или перезагрузки. Переключение языка перезагружает страницу, поэтому перед ним скопируйте нужные черновики.
 
+Если две вкладки используют одно хранилище, список шаблонов обновляется при изменениях. Если другая вкладка изменила или удалила открытый шаблон, введённые условия останутся в форме. Выберите актуальную версию заново или укажите новое имя, чтобы сохранить копию. При совпадении со встроенным именем у своей записи появится пометка «свой шаблон».
+
 ## Офлайн-версия и расширение
 
-Скачайте архив из [релиза](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/tag/v1.0.0) и распакуйте целиком. В каждом архиве есть инструкция [INSTALL.txt](INSTALL.txt). Контрольные суммы обоих файлов находятся в SHA256SUMS.txt.
+Скачайте архив из [релиза](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/latest) и распакуйте целиком. В каждом архиве есть инструкция [INSTALL.txt](INSTALL.txt). Контрольные суммы обоих файлов находятся в SHA256SUMS.txt.
 
 * **Офлайн**. В папке booking-link-reader-offline откройте index.html в браузере. Для проверки интернет не требуется.
 * **Расширение Chromium**. Откройте chrome://extensions, включите режим разработчика, нажмите «Загрузить распакованное расширение» и выберите папку с manifest.json из архива booking-link-reader-extension. Оставьте папку на диске. Это установка вручную.
@@ -40,6 +42,8 @@ Booking Link Reader помогает маркетологу отеля пров�
 На странице отеля нажмите значок расширения. В отдельной вкладке откроется локальный разбор адреса. Для сравнения с письмом выберите «Сравнить с текущей». Если адрес содержит промокод, расширение предупредит о показе полного адреса. Чтобы собрать ссылки из документа, отдельно нажмите «Проверить ссылки на странице».
 
 Расширение запрашивает activeTab и scripting. Оно читает обычные HTTP(S)-ссылки основного документа с известными параметрами бронирования, максимум 1 000 ссылок и 5 МБ. Оно не переходит по найденным адресам, не читает содержимое фреймов и не нажимает кнопки бронирования. После смены адреса исходной вкладки снова нажмите значок расширения.
+
+Повторный сбор сразу закрывает предыдущий отчёт расширения и отключает его выгрузку. Если у вас открыт ручной список или файл, расширение запросит подтверждение перед заменой. Пустой результат сохраняет ручной ввод.
 
 ## Конструктор ссылок
 
@@ -62,9 +66,13 @@ Booking Link Reader помогает маркетологу отеля пров�
 2. Для CSV проверьте автоматически выбранный столбец и отметку заголовка. При необходимости задайте разделитель вручную. Поддерживаются запятая, точка с запятой и табуляция. Значения с разделителем внутри поля заключайте в двойные кавычки.
 3. Нажмите «Проверить список». Карточки над результатами фильтруют строки. «Разобрать» открывает исходный адрес в режиме одной ссылки. Вернитесь через «Список», чтобы продолжить с выбранной страницы.
 
+Если два столбца подходят одинаково, проверка дождётся вашего выбора. В списке столбцов есть подсказки с доменом и именами параметров без значений. После выбора снова нажмите «Проверить список».
+
 ![Список ссылок](batch-1280.png)
 
 ### Отчёты и аналитика
+
+Если имя кампании совпадает с надписью «Без метки» или «Несколько значений», служебная строка получает пометку «Служебная группа». Имя реальной кампании остаётся исходным в аналитике, Excel и CSV.
 
 Выберите карточку результата, например «Ошибки». Отчёт включает все страницы выбранной категории. Чтобы выгрузить весь список, выберите «Всего».
 
@@ -81,6 +89,14 @@ Booking Link Reader помогает маркетологу отеля пров�
 Пустые строки пропускаются. Пустая ячейка ссылки в заполненной строке считается ошибкой. Номера соответствуют физическим строкам файла с учётом заголовка. Повтором считается каждое следующее вхождение того же адреса после удаления внешних пробелов. Повторы входят в общий итог и сохраняют собственный статус.
 
 До 10 000 строк данных, 100 столбцов, 300 000 ячеек и 5 МБ на файл. На странице выводятся 25 результатов. Список не записывается в историю. Перед демонстрацией экрана скройте ввод. При переходе в разбор открывается копия адреса, которая остаётся в режиме одной ссылки до его очистки. Программа не переходит по загруженным ссылкам.
+
+При переходе из списка адрес с промокодом или ошибкой разбора скрывается. Для просмотра исходной строки нажмите «Показать промокод» или «Показать адрес».
+
+## Повреждённые ссылки
+
+В записи `be-offer=42promo-code-plain=APRIL` между тарифом и промокодом, вероятно, пропущен знак `&`. В записи `be-offer=42&amp;promo-code-plain=APRIL` остался HTML-разделитель. Сверьте обе части с исходным предложением. Если это отдельные параметры, ожидаемая запись выглядит так — `be-offer=42&promo-code-plain=APRIL`.
+
+Проверка ищет известное имя после числового значения или даты, а также префикс `amp;` перед известным ключом. Это подсказка, а не гарантия обнаружения всех ошибок. Значение подозрительного поля скрыто в отчёте. Импорт в конструктор и восстановление полей доступны после исправления разделителей. Программа не исправляет исходный текст автоматически. Такие ссылки пропускаются при сохранении истории и отфильтровываются при чтении старых записей.
 
 ## Сравнение двух ссылок
 
@@ -169,13 +185,15 @@ reader.js преобразует URL в список полей, ошибки и
 
 ## English
 
-[Live app](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en) · [Compare links](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#compare) · [Try a batch](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#batch) · [Download](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/tag/v1.0.0)
+[Live app](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en) · [Compare links](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#compare) · [Try a batch](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#batch) · [Download](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/latest)
 
 Check hotel booking links before sending a campaign. Compare the hotel’s original link with an email, restore missing values in a copy, or [build a guest link](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#builder). Review the rate, dates, guest counts and estimated check-out. Confirm prices, availability and discounts in the hotel’s booking engine. This independent tool has no access to TravelLine accounts.
 
 In Batch, paste a list or import a UTF-8 CSV, TSV or TXT file up to 5 MB and 10,000 rows. Apply Campaign rules to check the minimum stay, expected rate ID, promo code presence and UTM tags. Filter by Violations to export just the affected rows to CSV or Excel. Reports omit names by default. The support summary always omits URLs, names and parameter values.
 
-Choose English before editing. Switching languages reloads the app. Rules apply across all four modes until disabled or reloaded. Save named templates locally to reuse them.
+Check the source URL if the report flags a missing separator or a literal `&amp;`. Suspect fields are masked in reports and these links are excluded from history. When columns tie, choose one and run the check again. A new extension scan clears the previous scan and asks before replacing a manual list.
+
+Choose English before editing. Switching languages reloads the app. Rules apply across all four modes until disabled or reloaded. Save named templates locally to reuse them. If another tab changes your template, select it again or save the draft under a new name.
 
 To use the offline ZIP, extract it and open index.html. To install the Chromium extension, extract the extension ZIP, enable Developer mode at chrome://extensions and choose Load unpacked. Select the folder containing manifest.json. Click the extension icon on a hotel page to review the current URL. Click Check links on page to inspect up to 1,000 booking links in the main document without visiting them.
 

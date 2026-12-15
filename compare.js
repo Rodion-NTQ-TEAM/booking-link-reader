@@ -69,7 +69,7 @@ function drawChange(parent, change) {
     const identical = values.length > 1 && values.every(value=>value===values[0]);
     for (const value of identical ? values.slice(0,1) : values) {
       if (!value) add(cell,'em',tr('Пустое значение'));
-      else add(cell,'strong',isPromo(change.key) ? '••••••' : value.replace(/^ +/,s=>'␣'.repeat(s.length)));
+      else add(cell,'strong',change.masked ? '••••••' : value.replace(/^ +/,s=>'␣'.repeat(s.length)));
     }
     if (identical) add(cell,'small',tr('Число записей — ')+values.length);
   }
@@ -114,9 +114,10 @@ function drawRestore(before,after,changes) {
   if (!changes.some(c=>c.group===tr('Бронирование') && c.left.some(v=>v.trim()) && !c.right.some(v=>v.trim()))) return;
   const available = recoverable(before,after);
   if (!available.length) {
-    const reason = before.address !== after.address ? tr('Для переноса должны совпадать сайт и путь.') :
+    const reason = before.separatorIssue || after.separatorIssue ||
+      (before.address !== after.address ? tr('Для переноса должны совпадать сайт и путь.') :
       before.errors.length || after.errors.length ? tr('Сначала исправьте ошибки в ссылках.') :
-      tr('Можно вернуть только отсутствующие или пустые поля без повторов и конфликтов.');
+      tr('Можно вернуть только отсутствующие или пустые поля без повторов и конфликтов.'));
     add(el('restore'),'p',reason,'hint');
     return;
   }

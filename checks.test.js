@@ -3,6 +3,33 @@ const assert = require('node:assert/strict');
 const {readLink,compareLinks,recoverable,restoreLink} = require('./reader');
 const parse = query => readLink('https://hotel.example/?'+query,'2026-12-12');
 const diff = (a,b) => compareLinks(parse(a),parse(b));
+test('flag missing separators without manufacturing a promo parameter',()=>{
+  const query='be-offer=42promo-code-plain=PRIVATE';
+  const report=readLink('https://hotel.example/?'+query,undefined,{promo:true});
+  assert.match(report.separatorIssue,/пропущен/);
+  assert.equal(report.rows.length,1);
+  assert.equal(report.rows[0].value,'42promo-code-plain=PRIVATE');
+  assert.equal(report.rows[0].severity,'warning');
+  assert.equal(report.violations.length,1);
+  assert.doesNotMatch(report.brief+parse(query+'&special-offer=7').warnings.join(' '),/PRIVATE/);
+  assert.ok(diff(query,'special-offer=7').changes[0].masked);
+  assert.deepEqual(recoverable(parse('nights=2'),report),[]);
+  for (const q of ['date=2030-01-02nights=2','adults=2children=1','be-room=1%70ROMO-code-plain=PRIVATE'])
+    assert.ok(parse(q).separatorIssue,q);
+});
+test('distinguish HTML separators from normal or encoded literals',()=>{
+  for (const prefix of ['amp;','amp;amp;','AMP;']) {
+    const query='be-offer=42&'+prefix+'promo-code-plain=PRIVATE';
+    const report=parse(query);
+    assert.match(report.separatorIssue,/HTML/);
+    assert.ok(report.rows[1].suspect);
+    assert.equal(report.rows[1].key,prefix+'promo-code-plain');
+    assert.ok(diff(query,'be-offer=42').changes[0].masked);
+  }
+  for (const q of ['be-offer=42&promo-code-plain=PRIVATE','utm_source=42nights=2',
+    'utm_campaign=a%26amp%3Bpromo-code-plain%3Db','be-offer=42nights%3D2','promo-code-plain=42nights=2'])
+    assert.equal(parse(q).separatorIssue,undefined,q);
+});
 test('campaign issues cover missing and conflicting values and stay anonymous',()=>{
   const rules={min:3,rate:'818181',promo:true,campaign:true,source:true};
   const url='https://hotel.example/?be-offer=818181&nights=3&promo-code-plain=PRIVATE&utm_source=m&utm_campaign=w';

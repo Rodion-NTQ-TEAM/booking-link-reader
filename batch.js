@@ -1,6 +1,8 @@
 if (typeof module!=='undefined') var tr=require('./locale').tr;
 // The same parser powers the browser and the offline tests.
 const readBatchLink = typeof module === 'undefined' ? readLink : require('./reader').readLink;
+const batchKeys = typeof module === 'undefined' ? bookingKeys : require('./reader').bookingKeys;
+const chooseColumn = tr('Несколько столбцов подходят одинаково. Выберите столбец со ссылками.');
 const batchLimit = 10000;
 const fileLimit = 5 * 1024 * 1024;
 const heading = /^(url|link|href|ссылка|адрес|ссылка на бронирование|booking[ _-]?(url|link))$/i;
@@ -60,19 +62,28 @@ function importRows(raw, separator='auto') {
   if (!rows.length) throw Error(tr('Добавьте список ссылок или выберите файл.'));
   const width=rows.reduce((n,r)=>Math.max(n,r.cells.length),0);
   const scores=Array(width).fill(0);
-  for (const {cells} of rows) cells.forEach((v,i)=>{
-    if (/^https?:\/\//i.test(v)) scores[i]+= /[?&](?:be-room|room-type|tl-room|be-offer|special-offer|nights|adults|children|date|promo-code-plain)=/.test(v) ? 3 : 1;
+  if (width>1) for (const {cells} of rows) cells.forEach((v,i)=>{
+    if (!/^https?:\/\//i.test(v)) return;
+    try {
+      const url=new URL(v);
+      scores[i]+=1;
+      for (const key of url.searchParams.keys()) {
+        if (batchKeys.has(key)) { scores[i]+=2; break; }
+      }
+    } catch {}
   });
   const named=rows[0].cells.findIndex(v=>heading.test(v));
   const header=named>=0 && !rows[0].cells.some(v=>/^https?:\/\//i.test(v));
   if (header) rows[0].cells.forEach((v,i)=>{
     if (heading.test(v) && (scores[i] || !scores.some(Boolean))) scores[i]+=0.5;
   });
-  const column=scores.indexOf(Math.max(...scores));
+  const best=Math.max(...scores);
+  const column=scores.indexOf(best)===scores.lastIndexOf(best) ? scores.indexOf(best) : null;
   return {rows,width,header,column,separator};
 }
 
 function batchEntries(table,column=table.column,header=table.header) {
+  if (!Number.isInteger(column) || column<0 || column>=table.width) throw Error(chooseColumn);
   const rows=table.rows.slice(header ? 1 : 0);
   if (!rows.length) throw Error(tr('После заголовка нет данных. Проверьте первую строку.'));
   if (rows.length>batchLimit) throw Error(tr('За один раз можно проверить до 10 000 строк.'));

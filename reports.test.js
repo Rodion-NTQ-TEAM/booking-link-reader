@@ -6,6 +6,16 @@ const {workbook}=require('./workbook');
 const {unzipSync,strFromU8}=require('./vendor/fflate-0.8.4');
 const campaign='https://private.example/path?promo-code-plain=CODE123&utm_campaign=Праздник&adults=2';
 const seen=new Map();
+test('named export keeps real names distinct from generated campaign labels',()=>{
+  const labels=[undefined,null,'Без метки','Несколько значений','Служебная группа · Без метки'];
+  const rows=labels.map((campaign,i)=>({line:i+1,status:'ok',site:'a.example',campaign}));
+  const report=makeReport(rows,true);
+  const names=report[3].rows.map(row=>row[0]);
+  assert.equal(new Set(names).size,labels.length);
+  assert.deepEqual(names.slice(2),labels.slice(2));
+  assert.deepEqual(importRows(csvText(report),';').rows.slice(1).map(row=>row.cells[2]),names);
+  assert.doesNotMatch(csvText(makeReport(rows)),/Служебная группа/);
+});
 const items=[campaign,campaign,'https://park.example/?children=2&utm_campaign=Праздник','bad',''].map((url,i)=>checkEntry({url,line:i+2},seen));
 test('filter totals count repeats without counting their status twice',()=>{
   const [summary,details,sites,campaigns,issues]=makeReport(items,true);

@@ -44,6 +44,39 @@ async function testExtension() {
     await report.locator('#batchReport').waitFor();
     assert.equal(await report.locator('.batchRow').count(),2);
     assert.ok(await report.locator('#bulk').isHidden());
+    const scan=async()=>{
+      await report.locator('#extension button').last().click();
+      await report.waitForSelector('#extension button:last-child:enabled');
+    };
+    const setLinks=count=>tab.evaluate(count=>{
+      document.body.replaceChildren(...Array.from({length:count},(_,i)=>
+        Object.assign(document.createElement('a'),{href:'/booking?nights='+(i+1)})));
+    },count);
+    await setLinks(5);
+    await scan();
+    assert.equal(await report.locator('.batchRow').count(),5);
+    await setLinks(0);
+    await scan();
+    assert.match(await report.innerText('#extension'),/не найдено/);
+    assert.ok(await report.isHidden('#batchReport'));
+    for (const id of ['saveExcel','saveCsv','copySupport']) assert.ok(await report.isDisabled('#'+id));
+    assert.equal(await report.inputValue('#bulk'),'');
+    await setLinks(2);
+    await scan();
+    assert.equal(await report.locator('.batchRow').count(),2);
+    await report.click('#hideBatch');
+    const manual='https://draft.example/?nights=3';
+    await report.fill('#bulk',manual);
+    await report.click('#runBatch');
+    await setLinks(0);
+    await scan();
+    assert.equal(await report.inputValue('#bulk'),manual);
+    assert.ok(await report.isVisible('#batchReport'));
+    await setLinks(2);
+    report.once('dialog',dialog=>dialog.dismiss());
+    await scan();
+    assert.equal(await report.inputValue('#bulk'),manual);
+    await report.click('#clearBatch');
     await tab.evaluate(()=>{
       const links=document.createDocumentFragment();
       for (let i=0;i<1001;i++) {
@@ -61,11 +94,13 @@ async function testExtension() {
     await tab.evaluate(()=>history.replaceState(null,'','/changed'));
     await report.locator('#extension button').last().click();
     await report.getByText(/Вкладка изменилась/).waitFor();
+    assert.ok(await report.isHidden('#batchReport'));
+    assert.ok(await report.isDisabled('#saveCsv'));
     await report.locator('#extension [role=status]').evaluate(node=>node.textContent='');
     await tab.close();
     await report.locator('#extension button').last().click();
     await report.getByText(/Вкладка изменилась/).waitFor();
-    console.log('Extension action, masked URL, comparison, scan limit, changed and closed tabs passed.');
+    console.log('Extension action, masked URL, comparison, rescan, manual draft, scan limit, changed and closed tabs passed.');
   } finally {server.close();await context.close();}
 }
 testExtension().catch(error=>{console.error(error);process.exitCode=1;});

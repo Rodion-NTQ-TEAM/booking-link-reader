@@ -3,6 +3,129 @@ const engine=process.env.TEST_BROWSER || 'chromium';
 const browserType=require('playwright-core')[engine];
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
+async function checkProtection(page) {
+ const root='https://hotel.example/?';
+ await page.click('#singleMode');
+ await page.click('#single summary');
+ await page.check('#remember');
+ for (const q of ['be-offer=42promo-code-plain=PRIVATE&special-offer=17','be-offer=42&amp;promo-code-plain=PRIVATE']) {
+   await page.fill('#url',root+q);
+   assert.doesNotMatch(await page.innerText('#report'),/PRIVATE/);
+   assert.equal(await page.locator('#issues .ok').count(),0);
+   await page.click('#single .primary');
+   assert.doesNotMatch(await page.inputValue('#url'),/PRIVATE/);
+   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage['reader-history'])),[]);
+   await page.click('#editLink');
+   assert.ok(await page.isVisible('#single'));
+   await page.click('#mask');
+   assert.equal(await page.inputValue('#url'),root+q);
+   await page.click('#compareMode');
+   await page.fill('#before',root+q);
+   await page.fill('#after',root+'special-offer=1');
+   await page.click('#hideSources');
+   assert.doesNotMatch(await page.innerText('#comparison'),/PRIVATE/);
+   await page.click('#hideSources');
+   await page.click('#singleMode');
+ }
+ await page.uncheck('#remember');
+ await page.click('#compareMode');
+ await page.click('#lost');
+ await page.click('#restore summary');
+ await page.check('#restore input');
+ for (const mode of ['single','builder','batch']) {
+   await page.click('#restore .reveal');
+   assert.match(await page.inputValue('#restore textarea'),/WEEKEND/);
+   await page.click('#'+mode+'Mode');
+   await page.click('#compareMode');
+   assert.equal(await page.locator('#restore textarea').count(),0);
+   assert.ok(await page.isChecked('#restore input'));
+ }
+ await page.click('#batchMode');
+ await page.click('#clearBatch');
+ await page.fill('#bulk',root+'nights=2\thttps://second.example/?promo-code-plain=PRIVATE');
+ await page.click('#runBatch');
+ assert.equal(await page.inputValue('#column'),'');
+ assert.match(await page.innerText('#batchNotice'),/Выберите столбец/);
+ assert.doesNotMatch(await page.innerText('#column'),/PRIVATE/);
+ assert.ok(await page.isHidden('#batchReport'));
+ await page.selectOption('#column','0');
+ await page.click('#runBatch');
+ assert.match(await page.innerText('#entries'),/hotel\.example/);
+ await page.selectOption('#column','1');
+ await page.click('#runBatch');
+ assert.match(await page.innerText('#entries'),/second\.example/);
+ const url=root+'promo-code-plain=PRIVATE&nights=2&q=';
+ for (const raw of [url.padEnd(65535,'a'),url.padEnd(65536,'a'),url.padEnd(65537,'a'),'invalid PRIVATE']) {
+   await page.click('#clearBatch');
+   await page.fill('#bulk',raw);
+   await page.click('#runBatch');
+   await page.click('#entries button');
+   assert.equal(await page.isVisible('#report'),raw.startsWith(root) && raw.length<=65536);
+   assert.doesNotMatch(await page.inputValue('#url')+await page.innerText('#single'),/PRIVATE/);
+   await page.press('#mask','Enter');
+   assert.equal(await page.inputValue('#url'),raw);
+   await page.click('#batchMode');
+ }
+ await page.click('#singleMode');
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+   writeText:()=>new Promise((resolve,reject)=>{window.finishCopy=ok=>ok?resolve():reject(Error('blocked'));})
+ }}));
+ for (const ok of [true,false]) for (const action of ['input','reset','mode']) {
+   await page.fill('#url',root+'nights=1');
+   await page.click('#share');
+   if (action==='input') await page.fill('#url',root+'nights=2');
+   if (action==='reset') await page.click('#reset');
+   if (action==='mode') {await page.click('#batchMode');await page.click('#singleMode');}
+   const state=()=>page.evaluate(()=>[document.activeElement.id,document.querySelector('#brief').hidden,document.querySelector('#notice').textContent]);
+   const before=await state();
+   await page.evaluate(ok=>window.finishCopy(ok),ok);
+   assert.deepEqual(await state(),before);
+ }
+}
+async function checkTemplateTabs(page) {
+ const other=await page.context().newPage();
+ const pages=[page,other];
+ const saved=tab=>tab.waitForFunction(()=>document.querySelector('#ruleNotice').textContent.includes('сохранён'));
+ const names=()=>page.evaluate(()=>JSON.parse(localStorage['blr-campaigns-v1']).map(t=>t.name).sort());
+ try {
+   await other.goto(page.url());
+   for (const tab of pages) {
+     await tab.click('#rulesToggle');
+     await tab.selectOption('#template','2');
+   }
+   await page.fill('#ruleName','Первый');
+   await page.click('#saveRule');
+   await saved(page);
+   await other.fill('#ruleName','Второй');
+   await page.click('#removeRule');
+   await page.waitForFunction(()=>document.querySelector('#ruleNotice').textContent.includes('удалён'));
+   await other.click('#saveRule');
+   await saved(other);
+   assert.deepEqual(await names(),['Второй']);
+   await page.reload();
+   await page.click('#rulesToggle');
+   await page.selectOption('#template',{label:'Второй'});
+   await page.fill('#ruleRate','22');
+   await other.fill('#ruleRate','33');
+   await page.click('#saveRule');
+   await saved(page);
+   await other.click('#saveRule');
+   await other.waitForFunction(()=>document.querySelector('#ruleNotice').textContent.includes('другой вкладке'));
+   assert.equal(await other.inputValue('#ruleRate'),'33');
+   assert.equal(await other.evaluate(()=>JSON.parse(localStorage['blr-campaigns-v1'])[0].rules.rate),'22');
+   await Promise.all(pages.map(async(tab,i)=>{
+     await tab.selectOption('#template','2');
+     await tab.fill('#ruleName',['Реклама','Третий'][i]);
+     await tab.click('#saveRule');
+     await saved(tab);
+   }));
+   await page.waitForFunction(()=>JSON.parse(localStorage['blr-campaigns-v1']).length===3);
+   assert.deepEqual(await names(),['Второй','Реклама','Третий']);
+   assert.equal(await page.locator('#template option').evaluateAll(nodes=>nodes.filter(n=>n.textContent==='Реклама').length),1);
+   await page.reload();
+   assert.equal(await page.locator('#template option').count(),7);
+ } finally {await other.close();}
+}
 async function accessibility(page) {
  await page.evaluate(axe.source);
  const problems=await page.evaluate(async ()=>(await axe.run(document,{preload:false})).violations.map(v=>[v.id,v.nodes[0].target,v.nodes[0].failureSummary]));
@@ -12,7 +135,8 @@ async function accessibility(page) {
  const browser=await browserType.launch(engine==='chromium' && !process.env.CI ? {channel:'chrome'} : {});
  try {
  for(const width of [360,1280]){
- const page=await browser.newPage({viewport:{width,height:900}});
+ const context=await browser.newContext({viewport:{width,height:900}});
+ const page=await context.newPage();
  const requests=[],errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  const app=process.argv[2] || 'index.html';
@@ -230,6 +354,15 @@ async function accessibility(page) {
  await page.fill('#builder input[name="children-age"]','4');
  assert.ok(await page.locator('#copyDraft').isDisabled());
  assert.equal(await page.inputValue('#draftUrl'),'');
+ for (const key of ['children','children-age']) {
+   const field=page.locator('#builder input[name="'+key+'"]');
+   assert.equal(await field.getAttribute('aria-invalid'),'true');
+   assert.equal(await field.getAttribute('aria-describedby'),'ageIssue');
+ }
+ assert.ok(await page.isVisible('#ageIssue'));
+ await page.fill('#builder input[name="children-age"]','4,9');
+ assert.equal(await page.getAttribute('#builder [name="children-age"]','aria-invalid'),null);
+ assert.ok(await page.isHidden('#ageIssue'));
  await page.click('#offerDraft');
  assert.doesNotMatch(await page.inputValue('#draftUrl'),/WEEKEND/);
  await page.fill('#builder input[name="promo-code-plain"]','Тест+50%');
@@ -325,7 +458,12 @@ async function accessibility(page) {
  await accessibility(page);
  await page.click('#language');
  await page.waitForSelector('html[lang=ru] #builder:visible');
+ if (width===1280) {
+   await checkProtection(page);
+   if (engine==='chromium') await checkTemplateTabs(page);
+ }
  assert.deepEqual(errors,[]);
+ await context.close();
  console.log(engine,width,'passed');
  }
  }finally{await browser.close();}

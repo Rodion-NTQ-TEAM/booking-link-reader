@@ -1,4 +1,5 @@
 if (typeof module!=='undefined') var tr=require('./locale').tr;
+if (typeof module!=='undefined') var validInputDate=require('./reader').validInputDate;
 // All paths through the editor use the same validation as the single-link report.
 const parseBooking = typeof module==='undefined' ? readLink : require('./reader').readLink;
 const editableKeys = [
@@ -16,6 +17,7 @@ function editKey(key) {
 
 function readDraft(raw) {
   const report=parseBooking(raw);
+  if (report.separatorIssue) throw Error(report.separatorIssue);
   const original=raw.trim();
   const hashAt=original.indexOf('#');
   const main=hashAt<0 ? original : original.slice(0,hashAt);
@@ -45,12 +47,6 @@ function readDraft(raw) {
   const rest=parts.filter(p=>!p.name && p.rawPart).map(p=>p.rawPart);
   const base=address+(rest.length ? '?'+rest.join('&') : '')+fragment;
   return {original,base,address,parts,fragment,values};
-}
-
-function validInputDate(value) {
-  const date=new Date(value+'T00:00:00Z');
-  return /^\d{4}-\d\d-\d\d$/.test(value) && !value.startsWith('0000') &&
-    Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)===value;
 }
 
 function buildBooking(draft, values, rules=null) {
@@ -92,9 +88,12 @@ function buildBooking(draft, values, rules=null) {
   if (values.date && values[offsetKey]) errors.add(tr('Выберите один способ указать заезд.'));
   if (values[offsetKey] && !/^[+\-]?\d+$/.test(values[offsetKey]))
     errors.add(tr('Укажите смещение целым числом дней, например 2.'));
-  if (values['children-age'] && Number(values.children)!==values['children-age'].split(',').length)
-    errors.add(tr('Укажите количество детей и по одному возрасту для каждого ребёнка.'));
+  let ageIssue;
+  if (values['children-age'] && Number(values.children)!==values['children-age'].split(',').length) {
+    ageIssue={keys:['children','children-age'],message:tr('Укажите количество детей и по одному возрасту для каждого ребёнка.')};
+    errors.add(ageIssue.message);
+  }
   if (values[promoKey] && !values[promoKey].trim()) errors.add(tr('Промокод не может состоять из пробелов.'));
-  return {url,preview:compose(previewParts),report,errors:[...errors]};
+  return {url,preview:compose(previewParts),report,errors:[...errors],ageIssue};
 }
 if (typeof module!=='undefined') module.exports={readDraft,buildBooking};

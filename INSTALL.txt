@@ -1,4 +1,4 @@
-Booking Link Reader 1.0.0
+Booking Link Reader 1.0.1
 https://github.com/Rodion-NTQ-TEAM/booking-link-reader
 
 Распакуйте архив полностью.

@@ -5,6 +5,16 @@ function makeReport(rows,includeNames=false) {
   const sites=new Map(), campaigns=new Map(), problems=new Map();
   const totals=[rows.length,0,0,0,0];
   const details=[];
+  // Keep the original campaign names and the export schema, even on a label collision.
+  const names=includeNames ? new Set(rows.map(r=>r.campaign)) : new Set();
+  function systemLabel(label) {
+    if (!names.has(label)) return label;
+    const base=tr('Служебная группа')+' · '+label;
+    let name=base;
+    for (let i=2;names.has(name);i++) name=base+' '+i;
+    return name;
+  }
+  const missing=systemLabel(tr('Без метки')),multiple=systemLabel(tr('Несколько значений'));
   function group(map,key,fallback,prefix,item) {
     if (!map.has(key)) {
       const name=key==null ? fallback : includeNames ? key : prefix+' '+(map.size+1);
@@ -18,7 +28,7 @@ function makeReport(rows,includeNames=false) {
   }
   for (const item of rows) {
     const site=group(sites,item.site==='—'?null:item.site,tr('Сайт не определён'),tr('Сайт'),item);
-    const campaign=group(campaigns,item.campaign,item.campaign===null?tr('Несколько значений'):tr('Без метки'),tr('Кампания'),item);
+    const campaign=group(campaigns,item.campaign,item.campaign===null?multiple:missing,tr('Кампания'),item);
     totals[{error:1,warning:2,ok:3}[item.status]]++;
     if (item.duplicate) totals[4]++;
     const notes=item.notes?.length ? item.notes : [item.message];

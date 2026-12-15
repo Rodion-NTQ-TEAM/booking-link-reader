@@ -26,10 +26,13 @@ async function openActiveTab(tabId) {
   const scan=add(bar,'button',tr('Проверить ссылки на странице'));
   scan.onclick=async()=>{
     scan.disabled=true;
+    if (fromPage) resetList();
+    const started=revision;
+    note.textContent=new URL(url).hostname;
     try {
       const [injection]=await chrome.scripting.executeScript({
         target:{tabId},
-        args:[url,[...fields.keys(),'tl-room']],
+        args:[url,[...bookingKeys]],
         func:(expected,keys)=>{
           if (location.href!==expected) return null;
           const urls=[];
@@ -45,17 +48,22 @@ async function openActiveTab(tabId) {
           return {urls,limited:false};
         }
       });
+      if (started!==revision) return;
       if (!injection.result) throw Error();
       const {urls,limited}=injection.result;
       if (!urls.length) { note.textContent=tr('Ссылок с параметрами бронирования не найдено.'); return; }
+      if ((uploaded || bulk.value.trim()) && !confirm(tr('Заменить введённый список ссылками со страницы?'))) return;
       resetList();
+      fromPage=true;
       bulk.value=urls.join('\n');
       el('hideBatch').hidden=false;
       hideBatchInput(true);
       mode('batch');
       note.textContent=(limited?tr('Показана часть ссылок · '):tr('Найдено ссылок · '))+urls.length;
       await runBatch();
-    } catch { note.textContent=tr('Вкладка изменилась или недоступна. Откройте расширение заново.'); }
+    } catch {
+      if (started===revision) note.textContent=tr('Вкладка изменилась или недоступна. Откройте расширение заново.');
+    }
     finally { scan.disabled=false; }
   };
 }

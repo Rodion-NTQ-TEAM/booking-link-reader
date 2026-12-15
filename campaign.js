@@ -6,20 +6,37 @@ const builtIns=[
   {name:tr('Реклама'),rules:{source:true,campaign:true}}
 ];
 const templateKey='blr-campaigns-v1';
-let customs=[];
-try {
-  const list=JSON.parse(localStorage.getItem(templateKey));
-  if (Array.isArray(list)) customs=list.filter(t=>typeof t?.name==='string' && t.rules && typeof t.rules==='object');
-} catch {}
-function drawTemplates(selected=0) {
+const recordPrefix='blr-campaign-v2:';
+let customs=[],editing=null;
+function readTemplates() {
+  // Independent keys prevent concurrent edits of unrelated templates from
+  // replacing each other. Keep an array for readers of the previous format.
+  const legacy=JSON.parse(localStorage.getItem(templateKey) ?? '[]');
+  if (!Array.isArray(legacy)) throw Error();
+  for (const t of legacy) {
+    if (t?.id || typeof t?.name!=='string' || !t.rules || typeof t.rules!=='object') continue;
+    const key=recordPrefix+t.name;
+    if (!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify({...t,id:'legacy:'+t.name,version:1}));
+  }
+  const list=Object.keys(localStorage).filter(key=>key.startsWith(recordPrefix)).sort()
+    .map(key=>JSON.parse(localStorage.getItem(key)))
+    .filter(t=>typeof t?.name==='string' && t.rules && typeof t.rules==='object');
+  if (legacy.length || list.length) localStorage.setItem(templateKey,JSON.stringify(list));
+  return list;
+}
+function drawTemplates(selected) {
   templateSelect.replaceChildren();
-  [...builtIns,...customs].forEach((item,i)=>add(templateSelect,'option',item.name).value=i);
+  [...builtIns,...customs].forEach((item,i)=>{
+    const duplicate=i>=builtIns.length && builtIns.some(entry=>entry.name===item.name);
+    add(templateSelect,'option',item.name+(duplicate ? tr(' (свой шаблон)') : '')).value=i;
+  });
   templateSelect.selectedIndex=selected;
-  templateSelect.onchange();
+  el('removeRule').disabled=selected<builtIns.length;
 }
 templateSelect.onchange=()=>{
   const i=templateSelect.selectedIndex;
   const item=[...builtIns,...customs][i];
+  editing=i<builtIns.length ? null : item;
   const data=item.rules;
   el('minStay').value=data.min || '';
   el('ruleRate').value=data.rate || '';
@@ -30,7 +47,27 @@ templateSelect.onchange=()=>{
   el('removeRule').disabled=i<builtIns.length;
   el('ruleNotice').textContent='';
 };
-drawTemplates();
+try { customs=readTemplates(); } catch {}
+drawTemplates(0);
+templateSelect.onchange();
+
+// Keep the draft intact when another tab changes the menu. A new name saves a copy.
+function syncTemplates() {
+  const latest=readTemplates();
+  let selected=templateSelect.selectedIndex;
+  if (editing) {
+    const index=latest.findIndex(t=>t.name===editing.name);
+    const same=index>=0 && latest[index].id===editing.id && latest[index].version===editing.version;
+    selected=same ? builtIns.length+index : -1;
+    if (!same) el('ruleNotice').textContent=tr('Шаблон изменён или удалён в другой вкладке. Выберите его заново или сохраните под другим именем.');
+  }
+  customs=latest;
+  drawTemplates(selected);
+}
+window.addEventListener('storage',event=>{
+  if (event.key!==null && !event.key.startsWith(recordPrefix)) return;
+  try { syncTemplates(); } catch { el('ruleNotice').textContent=tr('Хранилище недоступно. Шаблоны не изменены.'); }
+});
 function rulePanel(open) {
   el('rulesForm').hidden=!open;
   el('rulesToggle').setAttribute('aria-expanded',String(open));
@@ -73,12 +110,26 @@ el('rulesForm').onsubmit=event=>{
   if (rules) applyRules(rules);
 };
 el('disableRules').onclick=()=>applyRules(null);
-function storeTemplates(next,selected,message) {
+function updateTemplate(name,rules) {
+  // Finish the local write before navigation or reload can discard the click.
   try {
-    localStorage.setItem(templateKey,JSON.stringify(next));
-    customs=next;
-    drawTemplates(selected);
-    el('ruleNotice').textContent=message;
+    syncTemplates();
+    if (editing?.name===name && templateSelect.selectedIndex<0) return;
+    const index=customs.findIndex(t=>t.name===name);
+    if (index>=0 && editing?.name!==name) {
+      el('ruleNotice').textContent=tr('Для обновления выберите существующий шаблон из списка.');
+      return;
+    }
+    const key=recordPrefix+name;
+    if (rules) {
+      const id=customs[index]?.id ?? crypto.randomUUID?.() ?? String(Date.now());
+      const version=crypto.randomUUID?.() ?? Date.now()+'-'+Math.random();
+      localStorage.setItem(key,JSON.stringify({id,version,name,rules}));
+    } else localStorage.removeItem(key);
+    customs=readTemplates();
+    drawTemplates(rules ? builtIns.length+customs.findIndex(t=>t.name===name) : 0);
+    templateSelect.onchange();
+    el('ruleNotice').textContent=rules ? tr('Шаблон сохранён. Нажмите «Применить» для проверки.') : tr('Шаблон удалён.');
   } catch { el('ruleNotice').textContent=tr('Хранилище недоступно. Шаблоны не изменены.'); }
 }
 el('saveRule').onclick=()=>{
@@ -86,17 +137,8 @@ el('saveRule').onclick=()=>{
   if (!rules) return;
   const name=el('ruleName').value.trim();
   if (!name) {el('ruleNotice').textContent=tr('Введите название шаблона.');return;}
-  const index=customs.findIndex(t=>t.name===name);
-  if (index>=0 && index+builtIns.length!==templateSelect.selectedIndex) {
-    el('ruleNotice').textContent=tr('Для обновления выберите существующий шаблон из списка.');
-    return;
-  }
-  const next=customs.slice();
-  const i=index<0?next.length:index;
-  next[i]={name,rules};
-  storeTemplates(next,builtIns.length+i,tr('Шаблон сохранён. Нажмите «Применить» для проверки.'));
+  return updateTemplate(name,rules);
 };
 el('removeRule').onclick=()=>{
-  const index=templateSelect.selectedIndex-builtIns.length;
-  if (index>=0) storeTemplates(customs.filter((_,i)=>i!==index),0,tr('Шаблон удалён.'));
+  if (editing) return updateTemplate(editing.name,null);
 };

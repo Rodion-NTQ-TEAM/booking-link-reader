@@ -37,6 +37,21 @@ test('prefer booking links to a homepage column',()=>{
   const table=importRows('Адрес;Ссылка\nhttps://hotel.example;'+link);
   assert.equal(table.column,1);
 });
+test('rank real query keys, including encoded names, in either column',()=>{
+  const home='https://main.example/#?nights=3';
+  for (const key of ['arrival-date-offset','arrival-day-of-week','children-age','%6Eights','tl-room']) {
+    const url='https://hotel.example/?'+key+'=2';
+    assert.equal(importRows(home+'\t'+url).column,1);
+    assert.equal(importRows(url+'\t'+home).column,0);
+  }
+});
+test('tied columns require an explicit choice, including column zero',()=>{
+  const table=importRows('URL\tLink\n'+link+'\thttps://second.example/?date=2030-01-01');
+  assert.equal(table.column,null);
+  assert.throws(()=>batchEntries(table),/Выберите столбец/);
+  assert.equal(batchEntries(table,0)[0].url,link);
+  assert.match(batchEntries(table,1)[0].url,/second/);
+});
 test('do not silently cut a CSV link at a comma',()=>{
   assert.throws(()=>parse('name,url\nA,'+link),/строке 2/);
 });

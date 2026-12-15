@@ -1,6 +1,15 @@
 // Use Russian source strings as keys. Only translate application labels, never guest data.
 const inEnglish=typeof location!=='undefined' && new URLSearchParams(location.search).get('lang')==='en';
 const translations=Object.freeze({
+  "Служебная группа": "System group",
+  " (свой шаблон)": " (custom)",
+  "Шаблон изменён или удалён в другой вкладке. Выберите его заново или сохраните под другим именем.": "Another tab changed or deleted this template. Select it again or save under a different name.",
+  "Несколько столбцов подходят одинаково. Выберите столбец со ссылками.": "Several columns are equally likely. Choose the column with booking links.",
+  "Выберите столбец": "Choose a column",
+  "Заменить введённый список ссылками со страницы?": "Replace the current list with links from this page?",
+  "В ссылке остался HTML-разделитель &amp;. Сверьте адрес с оригиналом и замените его на & между параметрами.": "The URL contains the HTML separator &amp;. Check the original and use & between parameters.",
+  "Похоже, между параметрами пропущен знак &. Проверьте разделители в исходной ссылке.": "An & may be missing between parameters. Check the separators in the original URL.",
+  "Ссылка с повреждёнными разделителями не добавлена в историю.": "The URL with suspect separators was not added to history.",
   "Расширение и офлайн-версия": "Extension and offline app",
   "Сравнить и показать полный адрес": "Compare and show full URL",
   "Booking Link Reader · Проверка ссылки": "Booking Link Reader · Link check",

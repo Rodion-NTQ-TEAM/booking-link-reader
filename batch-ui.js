@@ -2,6 +2,7 @@ const bulk=el('bulk'), batchNotice=el('batchNotice');
 const labels={all:tr('Всего'),error:tr('Ошибки'),warning:tr('Проверить'),ok:tr('Без замечаний'),duplicate:tr('Повторы')};
 const pageSize=25;
 let revision=0, uploaded=null, table=null, results=[], filtered=[], pageIndex=0;
+let fromPage=false;
 el('batchMode').onclick=()=>mode('batch');
 function hideBatchInput(hidden) {
   bulk.hidden=hidden;
@@ -16,6 +17,7 @@ function invalidate() {
   results=[]; filtered=[]; pageIndex=0;
   batchNotice.textContent='';
   el('batchReport').hidden=true;
+  for (const id of ['saveExcel','saveCsv','copySupport']) el(id).disabled=true;
   el('entries').replaceChildren();
   el('totals').replaceChildren();
   el('breakdown').replaceChildren();
@@ -28,6 +30,7 @@ function invalidate() {
 }
 function resetList() {
   invalidate();
+  fromPage=false;
   uploaded=null; table=null;
   el('mapping').hidden=true;
   el('column').replaceChildren();
@@ -42,6 +45,7 @@ function resetList() {
 el('clearBatch').onclick=()=>{resetList();bulk.focus();};
 bulk.oninput=()=>{
   invalidate();
+  fromPage=false;
   el('hideBatch').hidden=!bulk.value;
   table=null;
   el('mapping').hidden=true;
@@ -50,9 +54,22 @@ bulk.oninput=()=>{
 function columns() {
   const select=el('column');
   select.replaceChildren();
+  if (table.column===null) add(select,'option',tr('Выберите столбец')).value='';
   for (let i=0;i<table.width;i++) {
     const name=el('hasHeader').checked ? table.rows[0].cells[i] : '';
-    add(select,'option',(i+1)+(name ? ' · '+name.slice(0,40) : '')).value=i;
+    const parts=[i+1];
+    if (name && !/^https?:\/\//i.test(name)) parts.push(name.slice(0,40));
+    if (table.column===null) {
+      const sample=table.rows.find(row=>/^https?:\/\//i.test(row.cells[i]));
+      if (sample) {
+        try {
+          const url=new URL(sample.cells[i]);
+          const keys=[...url.searchParams.keys()].filter(k=>bookingKeys.has(k));
+          parts.push(url.hostname,...keys.slice(0,3));
+        } catch {}
+      }
+    }
+    add(select,'option',parts.join(' · ')).value=i;
   }
 }
 function prepare() {
@@ -67,7 +84,8 @@ function prepare() {
   table=importRows(text,delimiter);
   el('hasHeader').checked=table.header;
   columns();
-  el('column').value=table.column;
+  el('column').value=table.column ?? '';
+  if (table.column===null) batchNotice.textContent=chooseColumn;
   el('delimiter').parentElement.hidden=!uploaded || uploaded.plain;
   el('mapping').hidden=!uploaded && table.width===1 && !table.header;
 }
@@ -102,8 +120,9 @@ el('csv').onchange=async()=>{
     el('fileName').textContent=file.name;
     el('delimiter').parentElement.hidden=uploaded.plain;
     prepare();
-    batchNotice.textContent=tr('Строк с данными — ')+(table.rows.length-Number(table.header))+tr('. Проверьте столбец и нажмите «Проверить список».');
+    if (table.column!==null) batchNotice.textContent=tr('Строк с данными — ')+(table.rows.length-Number(table.header))+tr('. Проверьте столбец и нажмите «Проверить список».');
   } catch(error) { if (id===revision) batchNotice.textContent=error.message; }
+  finally { if (id===revision) revision++; }
 };
 
 function renderPage() {
@@ -227,7 +246,9 @@ async function runBatch() {
   const id=revision;
   try {
     if (!table) prepare();
-    const rows=batchEntries(table,Number(el('column').value),el('hasHeader').checked);
+    const selected=el('column').value;
+    if (!selected) el('column').focus();
+    const rows=batchEntries(table,selected==='' ? null : Number(selected),el('hasHeader').checked);
     const seen=new Map();
     el('runBatch').disabled=true;
     let start=performance.now();

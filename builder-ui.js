@@ -30,6 +30,10 @@ function renderDraft() {
   el('draftUrl').value='';
   el('revealDraft').hidden=!draftField(promoKey).value;
   endpoint.removeAttribute('aria-invalid');
+  const ageHint=el('ageIssue');
+  ageHint.hidden=true;
+  ageHint.textContent='';
+  for (const name of ['children','children-age']) draftField(name).removeAttribute('aria-describedby');
   for (const name of editableKeys) draftField(name).removeAttribute('aria-invalid');
   if (!endpoint.value.trim()) {
     add(status,'p',tr('Укажите адрес страницы бронирования или выберите пример.'),'info');
@@ -44,7 +48,15 @@ function renderDraft() {
     }
     const values=Object.fromEntries(new FormData(builderForm));
     const result=buildBooking(source,values,activeRules);
-    const {report,errors}=result;
+    const {report,errors,ageIssue}=result;
+    if (ageIssue) {
+      ageHint.textContent=ageIssue.message;
+      ageHint.hidden=false;
+      for (const name of ageIssue.keys) {
+        draftField(name).setAttribute('aria-invalid','true');
+        draftField(name).setAttribute('aria-describedby',ageHint.id);
+      }
+    }
     for (const row of report.rows) {
       const name=editKey(row.key);
       if (name && row.severity==='error') draftField(name).setAttribute('aria-invalid','true');

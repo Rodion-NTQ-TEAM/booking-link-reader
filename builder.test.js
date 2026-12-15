@@ -6,6 +6,24 @@ const root='https://hotel.example/booking/';
 const build=values=>buildBooking(readDraft(root),values);
 const params=result=>new URL(result.url).searchParams;
 
+test('calendar support agrees between reader and editor at year boundaries',()=>{
+  for (const date of ['0001-01-01','0099-12-31','2000-02-29','9999-12-31']) {
+    const url=root+'?date='+date;
+    assert.deepEqual(readLink(url).errors,[]);
+    assert.equal(readDraft(url).values.date,date);
+  }
+  for (const date of ['0000-01-01','1900-02-29','2100-02-29']) {
+    const url=root+'?date='+date;
+    assert.ok(readLink(url).errors.length);
+    assert.throws(()=>readDraft(url),/дату/);
+  }
+});
+
+test('refuse damaged separators before importing values into visible fields',()=>{
+  for (const query of ['be-offer=42promo-code-plain=PRIVATE','nights=1&amp;promo-code-plain=PRIVATE'])
+    assert.throws(()=>readDraft(root+'?'+query),error=>/разделител/.test(error.message) && !error.message.includes('PRIVATE'));
+});
+
 test('create an absolute stay across a leap day',()=>{
   const result=build({date:'2028-02-28',nights:'2',adults:'2',children:'2','children-age':'4, 9','be-room':'20','be-offer':'15'});
   assert.deepEqual(result.errors,[]);

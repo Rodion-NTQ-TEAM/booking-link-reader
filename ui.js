@@ -2,6 +2,7 @@ const el = id => document.getElementById(id);
 const input = el('url');
 function mode(active) {
   pasteVersion++;
+  if (active!=='pair' && !el('pair').hidden) hideRestoredAddress();
   if (active!=='builder' && !el('builder').hidden) showDraftCode(false);
   for (const [id,button] of [['single','singleMode'],['pair','compareMode'],['batch','batchMode'],['builder','builderMode']]) {
     el(id).hidden=id!==active;
@@ -29,7 +30,7 @@ function historyList() {
     const details = report.rows.filter(r => ['date','nights','be-offer','special-offer'].includes(r.key))
       .slice(0,4).map(r => r.label + ' ' + r.value.slice(0,40)).join(' · ');
     add(el('history'),'button',[i+1, new URL(url).hostname, details].filter(Boolean).join(' · ')).onclick = () => {
-      masked = report.rows.some(row=>isPromo(row.key));
+      masked = report.rows.some(needsMask);
       load(url);
     };
   });
@@ -48,8 +49,16 @@ function restoreHistory() {
   try {
     const saved = JSON.parse(localStorage.getItem('reader-history'));
     if (Array.isArray(saved)) {
-      recent = saved.slice(0,10).filter(url => {try {readLink(url);return true;} catch {return false;}});
+      let suspect=false;
+      recent = saved.slice(0,10).filter(url => {
+        try {
+          if (!readLink(url).separatorIssue) return true;
+          suspect=true;
+        } catch {}
+        return false;
+      });
       el('remember').checked = true;
+      if (suspect) localStorage.setItem('reader-history',JSON.stringify(recent));
     }
   } catch { el('historyStatus').textContent = tr('Не удалось прочитать историю.'); }
   historyList();
@@ -79,11 +88,14 @@ function show(report, save) {
   brief.value = report.brief;
   brief.hidden = true;
   el('share').onclick = async () => {
+    const version=++pasteVersion;
     try {
       await navigator.clipboard.writeText(report.brief);
+      if (version!==pasteVersion) return;
       brief.hidden = true;
       el('notice').textContent = tr('Сводка скопирована без адреса и значений.');
     } catch {
+      if (version!==pasteVersion) return;
       brief.hidden = false;
       brief.focus();
       brief.select();
@@ -97,8 +109,9 @@ function show(report, save) {
     add(group,'dd',value.replace(/^ +/,s=>'␣'.repeat(s.length)) || tr('Пусто'));
     return group;
   }
-  for (const {key,label,value,unknown,severity} of report.rows) {
-    const hidden = masked && isPromo(key);
+  for (const item of report.rows) {
+    const {key,label,value,unknown,severity} = item;
+    const hidden = item.suspect || (masked && needsMask(item));
     const display = hidden ? '••••••' : value;
     if (!unknown && !key.startsWith('utm_')) {
       row('stay',label,display,severity);
@@ -110,13 +123,20 @@ function show(report, save) {
     const copy = add(add(group,'dd','','action'),'button',tr('Копировать'));
     copy.setAttribute('aria-label',tr('Копировать значение ')+key);
     copy.onclick = async () => {
-      try { await navigator.clipboard.writeText(value); el('notice').textContent = tr('Значение скопировано'); }
-      catch { el('notice').textContent = tr('Выделите значение и скопируйте вручную.'); }
+      const version=++pasteVersion;
+      let message;
+      try { await navigator.clipboard.writeText(value); message = tr('Значение скопировано'); }
+      catch { message = tr('Выделите значение и скопируйте вручную.'); }
+      if (version===pasteVersion) el('notice').textContent=message;
     };
   }
   if (!el('stay').childElementCount) row('stay',tr('Условия проживания'),tr('Нет данных'));
   if (save && el('remember').checked) {
-    if (report.rows.some(row=>isPromo(row.key))) {
+    if (report.separatorIssue) {
+      el('notice').textContent = tr('Ссылка с повреждёнными разделителями не добавлена в историю.');
+      return;
+    }
+    if (report.rows.some(needsMask)) {
       el('notice').textContent = tr('Ссылки с промокодом не добавляются в историю.');
       return;
     }
@@ -124,7 +144,7 @@ function show(report, save) {
     persist();
   }
 }
-function render(save=false) {
+function render(save=false,replaceInput=false) {
   pasteVersion++;
   el('notice').textContent = '';
   el('report').hidden = true;
@@ -134,31 +154,33 @@ function render(save=false) {
   el('mask').hidden = true;
   for (const button of el('samples').querySelectorAll('button'))
     button.setAttribute('aria-pressed',String(button.dataset.url === original));
-  if (!original) return;
-  try {
-    const result = reviewLink(original);
-    el('mask').hidden = !result.rows.some(r=>isPromo(r.key));
-    show(result,save);
-  } catch (error) {
-    if (masked) el('mask').hidden = false;
-    el('notice').textContent = error.message;
+  let result;
+  if (original) {
+    try { result = reviewLink(original); }
+    catch (error) { el('notice').textContent = error.message; }
   }
+  // A failed analysis cannot establish that a protected input is safe to show.
+  const sensitive=result?.rows.some(needsMask);
+  if (!original || sensitive===false) masked=false;
+  if (save && result?.separatorIssue) masked=true;
+  if (replaceInput || masked) {
+    input.readOnly = masked;
+    input.value = masked ? tr('Адрес скрыт для показа отчёта') : original;
+  }
+  const toggle=el('mask');
+  toggle.hidden = result ? !sensitive : !original;
+  toggle.textContent = !result || result.separatorIssue ?
+    (masked ? tr('Показать адрес') : tr('Скрыть адрес')) :
+    (masked ? tr('Показать промокод') : tr('Скрыть промокод'));
+  if (result) show(result,save);
 }
 function load(url) {
   original = url.trim();
-  try { masked = masked && original.length <= MAX_LINK_LENGTH && [...new URL(original).searchParams.keys()].some(isPromo); }
-  catch { masked = false; }
-  updateMask();
-}
-function updateMask() {
-  input.readOnly = masked;
-  input.value = masked ? tr('Адрес скрыт для показа отчёта') : original;
-  el('mask').textContent = masked ? tr('Показать промокод') : tr('Скрыть промокод');
-  render();
+  render(false,true);
 }
 el('mask').onclick = () => {
   masked = !masked;
-  updateMask();
+  render(false,true);
 };
 el('reset').onclick = () => { load(''); input.focus(); };
 input.oninput = () => {
