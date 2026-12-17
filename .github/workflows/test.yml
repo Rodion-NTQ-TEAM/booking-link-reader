@@ -18,6 +18,11 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - run: npm run build
       - run: npm run browser -- dist/offline/index.html
+      - run: npm run exports
+      - name: Read CSV and Excel downloads independently
+        run: |
+          python3 -m pip install --target "$RUNNER_TEMP/reader-tests" --only-binary=:all: --require-hashes -r tests/requirements.txt
+          PYTHONPATH="$RUNNER_TEMP/reader-tests" python3 tests/verify_exports.py
       - run: npm run extension
       - run: npm run stress
   compatibility:

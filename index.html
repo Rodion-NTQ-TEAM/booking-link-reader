@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Booking Link Reader · Проверка ссылки</title>
-<link rel="stylesheet" href="style.css?v=101">
+<link rel="stylesheet" href="style.css?v=110">
 </head>
 <body>
 <main>
@@ -43,7 +43,14 @@
 <div id="rulesActive" hidden></div>
 <div id="single">
 <h1>Проверка ссылки бронирования</h1>
+<div class="bar" id="rowContext" hidden>
+<button id="backToBatch">← К списку</button>
+<strong id="rowOrigin"></strong>
+<button id="prevEntry">Предыдущая ссылка</button>
+<button id="nextEntry">Следующая ссылка</button>
+</div>
 <form autocomplete="off">
+<p id="demoHint" hidden>Открыт пример. Вставьте свою ссылку для проверки.</p>
 <label for="url">Адрес из письма или с сайта отеля</label>
 <textarea id="url" rows="2" spellcheck="false" placeholder="https://hotel.example/booking/?nights=3"></textarea>
 <div class="bar"><button class="primary">Проверить</button><button type="button" id="paste">Вставить</button><button type="button" id="reset">Очистить</button><button type="button" id="editLink">В конструктор</button><button type="button" id="mask">Скрыть промокод</button></div>
@@ -119,6 +126,16 @@
 <p id="batchNotice" role="status"></p>
 <section id="batchReport" hidden aria-label="Результаты проверки">
 <div id="totals" role="group" aria-label="Фильтр по результату"></div>
+<div id="reviewTools">
+<label for="issueFilter">Причина замечания
+<select id="issueFilter"></select></label>
+<form id="jumpForm" autocomplete="off">
+<label for="lineNumber">Строка исходного файла</label>
+<input id="lineNumber" inputmode="numeric" placeholder="№" aria-describedby="lineFeedback">
+<button>Перейти</button>
+</form>
+</div>
+<div class="bar" id="lineResult"><span id="lineFeedback" role="status"></span><button id="outsideLine" hidden>Разобрать вне фильтра</button></div>
 <div id="exports">
 <div class="result-head">
 <h2 id="exportTitle">Отчёт</h2>
@@ -126,12 +143,12 @@
 </div>
 <label><input id="includeNames" type="checkbox"> Показать в аналитике и файлах домены и названия UTM-кампаний</label>
 <p class="hint">Файлы включают все страницы выбранного фильтра. Сводка для поддержки всегда без названий и ссылок.</p>
-<div id="exportStatus" role="status"></div>
+<div class="bar"><div id="exportStatus" role="status"></div><button id="cancelExport" hidden>Отменить выгрузку</button></div>
 <textarea hidden readonly id="supportText" rows="6" aria-label="Сводка для поддержки"></textarea>
 <details id="insights"><summary>Аналитика по сайтам, кампаниям и замечаниям</summary>
 <div id="breakdown"></div></details>
 </div>
-<p id="range"></p>
+<p id="range" role="status"></p>
 <div id="entries"></div>
 <div class="bar" id="pager"><button id="prevBatch">Назад</button><button id="nextBatch">Далее</button></div>
 </section>
@@ -200,11 +217,11 @@
 <footer>Разбор выполняется в браузере. Цены, доступность и применение промокода проверяйте в модуле отеля.
 <a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a> ·
 <a href="https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/latest" rel="noreferrer">Расширение и офлайн-версия</a></footer>
-</main><script src="locale.js?v=101"></script>
-<script src="reader.js?v=101"></script><script src="ui.js?v=101"></script><script src="compare.js?v=101"></script>
-<script src="batch.js?v=101"></script><script src="vendor/fflate-0.8.4.js"></script>
-<script src="reports.js?v=101"></script><script src="workbook.js?v=101"></script>
-<script src="batch-ui.js?v=101"></script>
-<script src="builder.js?v=101"></script><script src="builder-ui.js?v=101"></script>
-<script src="campaign.js?v=101"></script>
+</main><script src="locale.js?v=110"></script>
+<script src="reader.js?v=110"></script><script src="ui.js?v=110"></script><script src="compare.js?v=110"></script>
+<script src="batch.js?v=110"></script><script src="vendor/fflate-0.8.4.js"></script>
+<script src="reports.js?v=110"></script><script src="workbook.js?v=110"></script>
+<script src="export-ui.js?v=110"></script><script src="batch-ui.js?v=110"></script>
+<script src="builder.js?v=110"></script><script src="builder-ui.js?v=110"></script>
+<script src="campaign.js?v=110"></script>
 </body></html>

@@ -90,6 +90,10 @@ async function testExtension() {
     await report.getByText(/Показана часть ссылок · 1000/).waitFor();
     await report.locator('#totals strong').first().waitFor();
     assert.equal(await report.locator('#totals strong').first().innerText(),'1000');
+    await report.evaluate(()=>{window.workbook=()=>{throw Error('Unexpected fallback');};});
+    const [download]=await Promise.all([report.waitForEvent('download'),report.click('#saveExcel')]);
+    assert.equal(await download.failure(),null);
+    assert.equal(download.suggestedFilename(),'booking-report.xlsx');
     assert.ok(!requests.some(r=>r.startsWith('/booking')));
     await tab.evaluate(()=>history.replaceState(null,'','/changed'));
     await report.locator('#extension button').last().click();

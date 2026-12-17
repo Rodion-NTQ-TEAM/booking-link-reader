@@ -80,20 +80,21 @@ function buildBooking(draft, values, rules=null) {
   const compose=rows=>draft.address+(rows.length ? '?'+rows.join('&') : '')+draft.fragment;
   const url=compose(parts);
   const report=parseBooking(url,undefined,rules);
-  const errors=new Set(report.errors);
-  if (report.rows.some(row=>row.key==='tl-room') && values['be-room'])
-    errors.add(tr('Адрес уже содержит tl-room. Проверьте категорию номера и оставьте один параметр.'));
-  if (report.rows.some(row=>row.key==='arrival-day-of-week') && (values.date || values[offsetKey]))
-    errors.add(tr('В адресе уже указан день недели заезда. Уберите его перед выбором даты или смещения.'));
-  if (values.date && values[offsetKey]) errors.add(tr('Выберите один способ указать заезд.'));
-  if (values[offsetKey] && !/^[+\-]?\d+$/.test(values[offsetKey]))
-    errors.add(tr('Укажите смещение целым числом дней, например 2.'));
-  let ageIssue;
-  if (values['children-age'] && Number(values.children)!==values['children-age'].split(',').length) {
-    ageIssue={keys:['children','children-age'],message:tr('Укажите количество детей и по одному возрасту для каждого ребёнка.')};
-    errors.add(ageIssue.message);
+  const issues=report.diagnostics.filter(d=>d.level==='error');
+  function block(code,keys,summary) {
+    issues.push({code,keys,summary,level:'error'});
   }
-  if (values[promoKey] && !values[promoKey].trim()) errors.add(tr('Промокод не может состоять из пробелов.'));
-  return {url,preview:compose(previewParts),report,errors:[...errors],ageIssue};
+  if (report.rows.some(row=>row.key==='tl-room') && values['be-room'])
+    block('ROOM_CONFLICT',['be-room'],tr('Адрес уже содержит tl-room. Проверьте категорию номера и оставьте один параметр.'));
+  if (report.rows.some(row=>row.key==='arrival-day-of-week') && (values.date || values[offsetKey]))
+    block('WEEKDAY_CONFLICT',['date',offsetKey],tr('В адресе уже указан день недели заезда. Уберите его перед выбором даты или смещения.'));
+  if (values.date && values[offsetKey]) block('ARRIVAL_CONFLICT',['date',offsetKey],tr('Выберите один способ указать заезд.'));
+  if (values[offsetKey] && !/^[+\-]?\d+$/.test(values[offsetKey]))
+    block('OFFSET_FORMAT',[offsetKey],tr('Укажите смещение целым числом дней, например 2.'));
+  if (values['children-age'] && Number(values.children)!==values['children-age'].split(',').length)
+    block('AGE_COUNT',['children','children-age'],tr('Укажите количество детей и по одному возрасту для каждого ребёнка.'));
+  if (values[promoKey] && !values[promoKey].trim())
+    block('EMPTY_PROMO_CODE_PLAIN',[promoKey],tr('Промокод не может состоять из пробелов.'));
+  return {url,preview:compose(previewParts),report,issues,errors:issues.map(issue=>issue.summary)};
 }
 if (typeof module!=='undefined') module.exports={readDraft,buildBooking};

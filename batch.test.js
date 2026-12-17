@@ -1,9 +1,20 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {importRows,batchEntries,checkEntry}=require('./batch');
+const {importRows,batchEntries,checkEntry,countIssues}=require('./batch');
 const link='https://hotel.example/?children=2&children-age=4,9';
 const parse=(text,delimiter)=>batchEntries(importRows(text,delimiter));
 const check=(url)=>checkEntry({url,line:1},new Map());
+test('count each cause once per row even for repeated invalid values',()=>{
+  const url='https://hotel.example/?adults=0&adults=0';
+  const rows=[check(url),check(url),check(''),check('PRIVATE')];
+  const counts=countIssues(rows);
+  assert.deepEqual(counts.map(i=>[i.code,i.count]),[['INVALID_ADULTS',2],['REPEATED_KEY',2],['EMPTY_CELL',1],['URL_INVALID',1]]);
+  assert.doesNotMatch(JSON.stringify(counts),/PRIVATE|hotel\.example/);
+});
+test('source numbers follow physical lines including blank and multiline CSV cells',()=>{
+  const rows=parse('label;URL\n"first\nline";https://a.example/\n\nnext;\nlast;https://b.example/');
+  assert.deepEqual(rows.map(r=>r.line),[2,5,6]);
+});
 test('batch rules are included in reports without leaking values',()=>{
   const item=checkEntry({line:1,url:link},new Map(),{rate:'9876543',min:5});
   assert.equal(item.status,'warning');

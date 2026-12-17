@@ -1,6 +1,6 @@
 if (typeof module!=='undefined') var tr=require('./locale').tr;
 // A small, text-only OOXML workbook. ZIP compression runs locally through fflate.
-function workbook(report) {
+function workbook(report,tooLong=tr('В Excel не помещается длинное значение. Скройте названия или скачайте CSV.')) {
   const pack=typeof module==='undefined' ? fflate : require('./vendor/fflate-0.8.4');
   const files={};
   const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -8,7 +8,7 @@ function workbook(report) {
   const types='application/vnd.openxmlformats-officedocument.spreadsheetml.';
   function put(path,xml) { files[path]=pack.strToU8('<?xml version="1.0" encoding="UTF-8"?>'+xml); }
   function xmlText(s) {
-    if (s.length>32767) throw Error(tr('В Excel не помещается длинное значение. Скройте названия или скачайте CSV.'));
+    if (s.length>32767) throw Error(tooLong);
     return s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,' ')
       .replace(/_x([0-9a-f]{4})_/gi,'_x005F_x$1_')
       .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -51,6 +51,6 @@ function workbook(report) {
       '<cols>'+cols+'</cols><sheetData>'+data+'</sheetData>'+
       (rows.length?'<autoFilter ref="A1:'+col(head.length-1)+(rows.length+1)+'"/>':'')+'</worksheet>');
   });
-  return pack.zipSync(files,{level:1});
+  return pack.zipSync(files,{level:1,mtime:new Date(2026,0,1)});
 }
 if (typeof module!=='undefined') module.exports={workbook};

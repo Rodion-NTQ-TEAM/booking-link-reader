@@ -171,6 +171,13 @@ async function browserLoad() {
     console.log('10000 CSV rows including file import and first page:',Math.round(performance.now()-loaded),'ms');
     assert.deepEqual(await page.locator('#totals strong').allTextContents(),['10000','0','0','10000','5000']);
     assert.equal(await page.locator('.batchRow').count(),25);
+    await page.fill('#lineNumber','10001');
+    await page.press('#lineNumber','Enter');
+    assert.equal(await page.locator('#entries [aria-current]').getAttribute('data-line'),'10001');
+    assert.match(await page.innerText('#range'),/9976–10000/);
+    await page.fill('#lineNumber','2');
+    await page.press('#lineNumber','Enter');
+    assert.equal(await page.locator('#entries [aria-current]').getAttribute('data-line'),'2');
     const metrics=await page.evaluate(()=>{
       const start=performance.now();
       const report=makeReport(filtered);

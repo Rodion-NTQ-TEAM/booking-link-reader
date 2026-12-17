@@ -3,6 +3,62 @@ const engine=process.env.TEST_BROWSER || 'chromium';
 const browserType=require('playwright-core')[engine];
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
+async function checkRowTools(page) {
+ const root='https://hotel.example/?';
+ const source=['Name;URL','"two','lines";'+root+'date=bad','','empty;','one;'+root+'nights=1',
+   ...Array.from({length:50},(_,i)=>'item;'+root+'children=2&children-age=3&promo-code-plain=PRIVATE'+i+(i?'':'&date=bad'))];
+ await page.setInputFiles('#csv',{name:'lines.csv',mimeType:'text/csv',buffer:Buffer.from(source.join('\r\n'))});
+ await page.waitForSelector('#column option',{state:'attached'});
+ await page.click('#runBatch');
+ await page.waitForSelector('#batchReport');
+ const jump=async value=>{
+   await page.fill('#lineNumber',String(value));
+   await page.press('#lineNumber','Enter');
+ };
+ for (const invalid of ['-2','0','1.5','2e1',1,3,4,57]) {
+   await jump(invalid);
+   assert.equal(await page.getAttribute('#lineNumber','aria-invalid'),'true');
+ }
+ await jump(5);
+ assert.equal(await page.locator('#entries [aria-current]').getAttribute('data-line'),'5');
+ await page.selectOption('#issueFilter','AGE_COUNT');
+ assert.match(await page.innerText('#exportTitle'),/— 50$/);
+ assert.match(await page.innerText('#entries'),/AGE_COUNT/);
+ await page.click('#copySupport');
+ assert.match(await page.inputValue('#supportText'),/50 — \[AGE_COUNT\]/);
+ assert.doesNotMatch(await page.inputValue('#supportText'),/PRIVATE|hotel\.example/);
+ await jump(32);
+ assert.equal(await page.innerText('#range'),'Показано 26–50 из 50');
+ await page.keyboard.press('Enter');
+ assert.match(await page.innerText('#rowOrigin'),/32/);
+ assert.doesNotMatch(await page.inputValue('#url')+await page.innerText('#single'),/PRIVATE/);
+ await page.click('#prevEntry');
+ assert.match(await page.innerText('#rowOrigin'),/31/);
+ assert.match(await page.innerText('#issues'),/AGE_COUNT/);
+ await page.click('#mask');
+ assert.match(await page.inputValue('#url'),/PRIVATE/);
+ await page.click('#backToBatch');
+ assert.doesNotMatch(await page.inputValue('#url'),/PRIVATE/);
+ assert.equal(await page.inputValue('#lineNumber'),'31');
+ assert.equal(await page.inputValue('#issueFilter'),'AGE_COUNT');
+ assert.equal(await page.innerText('#range'),'Показано 1–25 из 50');
+ assert.equal(await page.locator('#entries [aria-current] button').evaluate(el=>document.activeElement===el),true);
+ await jump(6);
+ assert.ok(await page.isVisible('#outsideLine'));
+ await page.click('#outsideLine');
+ assert.match(await page.innerText('#rowOrigin'),/6 · вне фильтра/);
+ assert.ok(await page.isHidden('#nextEntry'));
+ await page.click('#backToBatch');
+ assert.match(await page.innerText('#exportTitle'),/— 50$/);
+ await page.click('#totals button:nth-child(2)');
+ assert.equal(await page.inputValue('#issueFilter'),'');
+ await page.selectOption('#issueFilter','AGE_COUNT');
+ assert.match(await page.innerText('#exportTitle'),/— 1$/);
+ assert.ok(await page.isHidden('#supportText'));
+ await page.click('#clearBatch');
+ assert.equal(await page.inputValue('#lineNumber'),'');
+ assert.ok(await page.isHidden('#rowContext'));
+}
 async function checkProtection(page) {
  const root='https://hotel.example/?';
  await page.click('#singleMode');
@@ -65,8 +121,12 @@ async function checkProtection(page) {
    await page.press('#mask','Enter');
    assert.equal(await page.inputValue('#url'),raw);
    await page.click('#batchMode');
+   assert.doesNotMatch(await page.inputValue('#url'),/PRIVATE/);
  }
  await page.click('#singleMode');
+ assert.ok(await page.locator('#url').evaluate(input=>input.readOnly));
+ await page.click('#reset');
+ assert.ok(await page.isEditable('#url'));
  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
    writeText:()=>new Promise((resolve,reject)=>{window.finishCopy=ok=>ok?resolve():reject(Error('blocked'));})
  }}));
@@ -143,6 +203,7 @@ async function accessibility(page) {
  await page.goto(/^https?:\/\//.test(app) ? app : pathToFileURL(app).href);
  page.setDefaultTimeout(10000);
  await page.locator('#stay').waitFor();
+ assert.ok(await page.isVisible('#demoHint'));
  assert.match(await page.innerText('#stay'),/-02-16/);
  page.on('request',r=>requests.push(r.url()));
  if(process.env.SCREENSHOTS)await page.screenshot({path:'demo-'+width+'.png',fullPage:true});
@@ -155,6 +216,7 @@ async function accessibility(page) {
  assert.ok(await page.locator('#report').evaluate(b=>b===document.activeElement));
  const url='https://hotel.example/?promo-code-plain=PRIVATE123&PROMO-code-PLAIN=PRIVATE456&date=2027-02-31&nights=2&children=2&children-age=4';
  await page.fill('#url',url);
+ assert.ok(await page.isHidden('#demoHint'));
  await page.click('#single .primary');
  assert.match(await page.innerText('#issues'),/Возраст|возрастов/);
  assert.match(await page.innerText('#issues'),/Дата заезда/);
@@ -343,6 +405,7 @@ async function accessibility(page) {
  assert.equal(await page.inputValue('#column'),'1');
  assert.deepEqual(await page.locator('#totals strong').allTextContents(),['2','1','0','1','0']);
  await page.click('#clearBatch');
+ await checkRowTools(page);
  await page.click('#builderMode');
  await page.click('#familyDraft');
  assert.match(await page.innerText('#draftSummary'),/-02-16/);
@@ -360,9 +423,17 @@ async function accessibility(page) {
    assert.equal(await field.getAttribute('aria-describedby'),'ageIssue');
  }
  assert.ok(await page.isVisible('#ageIssue'));
+ await page.click('#draftStatus button');
+ assert.equal(await page.evaluate(()=>document.activeElement.name),'children');
  await page.fill('#builder input[name="children-age"]','4,9');
  assert.equal(await page.getAttribute('#builder [name="children-age"]','aria-invalid'),null);
  assert.ok(await page.isHidden('#ageIssue'));
+ await page.fill('#builder input[name="nights"]','0');
+ assert.equal(await page.getAttribute('#builder [name="nights"]','aria-describedby'),'draft-INVALID_NIGHTS');
+ await page.click('#draftStatus button');
+ assert.equal(await page.evaluate(()=>document.activeElement.name),'nights');
+ await page.fill('#builder input[name="nights"]','3');
+ assert.equal(await page.getAttribute('#builder [name="nights"]','aria-describedby'),null);
  await page.click('#offerDraft');
  assert.doesNotMatch(await page.inputValue('#draftUrl'),/WEEKEND/);
  await page.fill('#builder input[name="promo-code-plain"]','Тест+50%');
@@ -416,6 +487,8 @@ async function accessibility(page) {
  if(process.env.SCREENSHOTS)await page.screenshot({path:'rules-'+width+'.png',fullPage:true});
  await page.click('#rulesForm .primary');
  assert.match(await page.innerText('#draftStatus'),/Кампания · Нужен промокод/);
+ await page.locator('#draft-RULE_SOURCE + button').click();
+ assert.equal(await page.evaluate(()=>document.activeElement.name),'utm_source');
  await page.click('#singleMode');
  assert.match(await page.innerText('#report'),/Кампания · Укажите тариф/);
  assert.doesNotMatch(await page.inputValue('#brief'),/987654|Акция/);
@@ -450,6 +523,10 @@ async function accessibility(page) {
      await page.click('#sampleBatch');
      await page.waitForSelector('#totals strong');
      assert.match(await page.innerText('#totals'),/Violations/);
+     await page.selectOption('#issueFilter','RULE_PROMO');
+     await page.click('#copySupport');
+     assert.match(await page.inputValue('#supportText'),/\[RULE_PROMO\]/);
+     assert.doesNotMatch(await page.inputValue('#supportText'),/[а-яё]|park\.example|WEEKEND/i);
      assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(makeReport(results))),/[а-яё]/i);
    }
    assert.doesNotMatch((await page.innerText('body')).replace('Русский',''),/[а-яё]/i);

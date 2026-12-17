@@ -47,13 +47,15 @@ function makeReport(rows,includeNames=false) {
     {name:tr('Замечания'),head:[tr('Что проверить'),tr('Строк')],rows:[...problems].sort((a,b)=>b[1]-a[1]),widths:[90,15]}
   ];
 }
-function supportText(report) {
+function supportText(report,selectedCode='') {
   const [summary,,,,issues]=report;
   const [n,errors,warnings,ok,duplicates]=summary.rows[0];
+  const chosen=selectedCode && issues.rows.find(([message])=>message.startsWith('['+selectedCode+'] '));
+  const top=chosen ? [chosen,...issues.rows.filter(row=>row!==chosen)] : issues.rows;
   return [tr('Проверка ссылок бронирования · строк в выборке — ')+n,
     tr('Ошибки — ')+errors+tr(' · Проверить — ')+warnings+tr(' · Без замечаний — ')+ok,
     tr('Повторы в выборке — ')+duplicates,
-    ...(issues.rows.length ? [tr('Основные замечания по числу строк'),...issues.rows.slice(0,5).map(([text,count])=>'• '+count+' — '+text)] : []),
+    ...(top.length ? [tr('Основные замечания по числу строк'),...top.slice(0,5).map(([text,count])=>'• '+count+' — '+text)] : []),
     tr('Проверен формат ссылок. Цены, скидки и доступность требуют проверки в модуле отеля.')].join('\n');
 }
 function csvText(report) {

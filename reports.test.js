@@ -6,6 +6,15 @@ const {workbook}=require('./workbook');
 const {unzipSync,strFromU8}=require('./vendor/fflate-0.8.4');
 const campaign='https://private.example/path?promo-code-plain=CODE123&utm_campaign=Праздник&adults=2';
 const seen=new Map();
+test('a selected campaign rule stays visible when more than five causes tie',()=>{
+  const row=checkEntry({line:99,url:'https://private.example/?adults=0&nights=0&date=bad&PRIVATE=1'},
+    new Map(),{promo:true,source:true,campaign:true,rate:'9876543'});
+  const report=makeReport([row],true);
+  const text=supportText(report,'RULE_CAMPAIGN');
+  assert.match(text.split('• ')[1],/\[RULE_CAMPAIGN\]/);
+  assert.doesNotMatch(text,/PRIVATE|private\.example|9876543/);
+  assert.match(csvText(report),/\[RULE_CAMPAIGN\]/);
+});
 test('named export keeps real names distinct from generated campaign labels',()=>{
   const labels=[undefined,null,'Без метки','Несколько значений','Служебная группа · Без метки'];
   const rows=labels.map((campaign,i)=>({line:i+1,status:'ok',site:'a.example',campaign}));

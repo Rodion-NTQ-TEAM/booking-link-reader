@@ -2,6 +2,11 @@ const el = id => document.getElementById(id);
 const input = el('url');
 function mode(active) {
   pasteVersion++;
+  if (active!=='single' && !el('rowContext').hidden && !masked && !el('mask').hidden) {
+    masked=true;
+    render(false,true);
+  }
+  if (active!=='batch' && !el('batch').hidden) cancelExport();
   if (active!=='pair' && !el('pair').hidden) hideRestoredAddress();
   if (active!=='builder' && !el('builder').hidden) showDraftCode(false);
   for (const [id,button] of [['single','singleMode'],['pair','compareMode'],['batch','batchMode'],['builder','builderMode']]) {
@@ -79,8 +84,12 @@ function show(report, save) {
   const level = report.errors.length ? 'error' : !report.hasBooking ? 'info' :
     report.warnings.length || report.unknown ? 'warning' : 'ok';
   add(el('issues'),'p',report.verdict,level+' verdict');
-  for (const message of report.errors) add(el('issues'),'p',tr('Ошибка · ')+message,'error');
-  for (const message of report.warnings) add(el('issues'),'p',tr('Проверить · ')+message,'warning');
+  for (const [kind,title] of [['error',tr('Ошибка · ')],['warning',tr('Проверить · ')]]) {
+    for (const {code,message} of report.details[kind]) {
+      const notice=add(el('issues'),'p',title+message,kind);
+      add(notice,'code',code,'issueCode');
+    }
+  }
   if (report.unknown) add(el('issues'),'p',tr('Неизвестных параметров: ')+report.unknown+tr('. Их значения показаны ниже без проверки.'),'info');
   if (!report.rows.length) add(el('issues'),'p',tr('В адресе нет параметров запроса.'),'info');
   add(el('issues'),'p',report.hint,'hint');
@@ -157,7 +166,7 @@ function render(save=false,replaceInput=false) {
   let result;
   if (original) {
     try { result = reviewLink(original); }
-    catch (error) { el('notice').textContent = error.message; }
+    catch (error) { el('notice').textContent = (error.code ? '['+error.code+'] ' : '')+error.message; }
   }
   // A failed analysis cannot establish that a protected input is safe to show.
   const sensitive=result?.rows.some(needsMask);
@@ -174,7 +183,9 @@ function render(save=false,replaceInput=false) {
     (masked ? tr('Показать промокод') : tr('Скрыть промокод'));
   if (result) show(result,save);
 }
-function load(url) {
+function load(url,example=false) {
+  el('rowContext').hidden=true;
+  el('demoHint').hidden=!example;
   original = url.trim();
   render(false,true);
 }
@@ -184,6 +195,8 @@ el('mask').onclick = () => {
 };
 el('reset').onclick = () => { load(''); input.focus(); };
 input.oninput = () => {
+  el('demoHint').hidden=true;
+  el('rowContext').hidden=true;
   original = input.value.length > MAX_LINK_LENGTH ? input.value : input.value.trim();
   render();
 };
@@ -224,6 +237,6 @@ el('theme').onclick = () => {
 for (const example of examples) {
   const button = add(el('samples'),'button',example.label);
   button.dataset.url = example.url;
-  button.onclick = () => load(example.url);
+  button.onclick = () => load(example.url,true);
 }
-load(examples[0].url);
+load(examples[0].url,true);

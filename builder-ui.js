@@ -15,6 +15,36 @@ function setArrivalMode() {
   draftField('date').disabled=offset;
   draftField(offsetKey).disabled=!offset;
 }
+function draftProblem({code,summary,keys,level}) {
+  const note=add(el('draftStatus'),'p','',level);
+  const text=add(note,'span',summary);
+  text.id='draft-'+code;
+  const fields=[...new Set(keys.map(editKey).filter(Boolean).map(draftField))].filter(field=>!field.disabled);
+  if (!fields.length && level==='error') fields.push(endpoint);
+  let description=text.id;
+  if (code==='AGE_COUNT') {
+    const hint=el('ageIssue');
+    hint.hidden=false;
+    hint.textContent=summary;
+    description=hint.id;
+  }
+  for (const field of fields) {
+    if (level==='error') field.setAttribute('aria-invalid','true');
+    const old=field.getAttribute('aria-describedby');
+    field.setAttribute('aria-describedby',old ? old+' '+description : description);
+  }
+  if (!fields.length) return;
+  const jump=add(note,'button',tr('К полю'));
+  jump.type='button';
+  jump.setAttribute('aria-describedby',text.id);
+  jump.onclick=()=>{
+    const field=fields[0];
+    const panel=field.closest('details');
+    if (panel) panel.open=true;
+    field.focus({preventScroll:true});
+    field.scrollIntoView({block:'center'});
+  };
+}
 function renderDraft() {
   const status=el('draftStatus');
   const summary=el('draftSummary');
@@ -30,11 +60,14 @@ function renderDraft() {
   el('draftUrl').value='';
   el('revealDraft').hidden=!draftField(promoKey).value;
   endpoint.removeAttribute('aria-invalid');
+  endpoint.setAttribute('aria-describedby','baseHint');
   const ageHint=el('ageIssue');
   ageHint.hidden=true;
   ageHint.textContent='';
-  for (const name of ['children','children-age']) draftField(name).removeAttribute('aria-describedby');
-  for (const name of editableKeys) draftField(name).removeAttribute('aria-invalid');
+  for (const name of editableKeys) {
+    draftField(name).removeAttribute('aria-describedby');
+    draftField(name).removeAttribute('aria-invalid');
+  }
   if (!endpoint.value.trim()) {
     add(status,'p',tr('Укажите адрес страницы бронирования или выберите пример.'),'info');
     return;
@@ -48,21 +81,9 @@ function renderDraft() {
     }
     const values=Object.fromEntries(new FormData(builderForm));
     const result=buildBooking(source,values,activeRules);
-    const {report,errors,ageIssue}=result;
-    if (ageIssue) {
-      ageHint.textContent=ageIssue.message;
-      ageHint.hidden=false;
-      for (const name of ageIssue.keys) {
-        draftField(name).setAttribute('aria-invalid','true');
-        draftField(name).setAttribute('aria-describedby',ageHint.id);
-      }
-    }
-    for (const row of report.rows) {
-      const name=editKey(row.key);
-      if (name && row.severity==='error') draftField(name).setAttribute('aria-invalid','true');
-    }
-    if (errors.length) {
-      for (const error of errors) add(status,'p',error,'error');
+    const {report,issues}=result;
+    if (issues.length) {
+      issues.forEach(draftProblem);
     } else if (!report.hasBooking) {
       add(status,'p',tr('Укажите хотя бы одно условие бронирования.'),'info');
     } else {
@@ -75,7 +96,7 @@ function renderDraft() {
       const newAddress=imported && new URL(imported.address).origin!==new URL(result.url).origin;
       if (newAddress) add(status,'p',tr('Сайт изменился. Проверьте, относятся ли промокод, номер и тариф к новому отелю.'),'warning');
       if (!report.notes.length && !newAddress) add(status,'p',tr('Ссылка готова к проверке в модуле отеля'),'ok');
-      for (const note of report.notes) add(status,'p',note,'warning');
+      report.diagnostics.forEach(draftProblem);
     }
     function detail(label,value) {
       const line=add(summary,'div','');
@@ -91,8 +112,7 @@ function renderDraft() {
     const tags=report.rows.filter(row=>row.key.startsWith('utm_')).length;
     if (tags) detail(tr('UTM-меток'),String(tags));
   } catch (error) {
-    endpoint.setAttribute('aria-invalid','true');
-    add(status,'p',error.message,'error');
+    draftProblem({code:'SOURCE',summary:error.message,keys:[],level:'error'});
   }
 }
 function openDraft(raw) {

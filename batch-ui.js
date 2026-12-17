@@ -3,7 +3,12 @@ const labels={all:tr('Всего'),error:tr('Ошибки'),warning:tr('Пров
 const pageSize=25;
 let revision=0, uploaded=null, table=null, results=[], filtered=[], pageIndex=0;
 let fromPage=false;
-el('batchMode').onclick=()=>mode('batch');
+let category=[],selectedLine=null;
+const issueFilter=el('issueFilter'),lineNumber=el('lineNumber');
+el('batchMode').onclick=()=>{
+  if (!el('single').hidden && !el('rowContext').hidden) returnToList();
+  else mode('batch');
+};
 function hideBatchInput(hidden) {
   bulk.hidden=hidden;
   bulk.labels[0].hidden=hidden;
@@ -15,9 +20,12 @@ el('hideBatch').onclick=()=>hideBatchInput(!bulk.hidden);
 function invalidate() {
   revision++;
   results=[]; filtered=[]; pageIndex=0;
+  cancelExport();
+  category=[];
+  issueFilter.replaceChildren();
+  resetJump();
   batchNotice.textContent='';
   el('batchReport').hidden=true;
-  for (const id of ['saveExcel','saveCsv','copySupport']) el(id).disabled=true;
   el('entries').replaceChildren();
   el('totals').replaceChildren();
   el('breakdown').replaceChildren();
@@ -125,6 +133,85 @@ el('csv').onchange=async()=>{
   finally { if (id===revision) revision++; }
 };
 
+function clearLineFeedback() {
+  el('lineFeedback').textContent='';
+  el('outsideLine').hidden=true;
+  el('outsideLine').onclick=null;
+  lineNumber.removeAttribute('aria-invalid');
+}
+function resetJump() {
+  selectedLine=null;
+  lineNumber.value='';
+  el('rowContext').hidden=true;
+  el('rowOrigin').textContent='';
+  el('prevEntry').onclick=el('nextEntry').onclick=null;
+  clearLineFeedback();
+}
+function focusLine() {
+  const row=el('entries').querySelector('[aria-current="true"]');
+  const target=row?.querySelector('button') || row || lineNumber;
+  target.focus({preventScroll:true});
+  (row || target).scrollIntoView({block:'center'});
+}
+function returnToList() {
+  mode('batch');
+  renderPage();
+  focusLine();
+}
+el('backToBatch').onclick=returnToList;
+function inspectEntry(item) {
+  const index=filtered.indexOf(item);
+  selectedLine=item.line;
+  lineNumber.value=String(item.line);
+  if (index>=0) pageIndex=Math.floor(index/pageSize);
+  mode('single');
+  masked=true;
+  load(item.url);
+  el('rowOrigin').textContent=tr('Строка № ')+item.line+(index<0 ? tr(' · вне фильтра') : '');
+  el('rowContext').hidden=false;
+  for (const [id,delta] of [['prevEntry',-1],['nextEntry',1]]) {
+    let i=index+delta;
+    while (index>=0 && filtered[i] && !filtered[i].url) i+=delta;
+    const neighbor=index>=0 && filtered[i];
+    el(id).hidden=!neighbor;
+    el(id).onclick=neighbor ? ()=>inspectEntry(neighbor) : null;
+  }
+  if (el('report').hidden) input.focus({preventScroll:true});
+  else el('report').focus({preventScroll:true});
+  el('single').scrollIntoView();
+}
+lineNumber.oninput=clearLineFeedback;
+el('jumpForm').onsubmit=event=>{
+  event.preventDefault();
+  clearLineFeedback();
+  const value=lineNumber.value.trim(),line=Number(value);
+  const feedback=el('lineFeedback');
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(line) || line<1) {
+    feedback.textContent=tr('Введите целый номер строки от 1.');
+  } else {
+    const item=results.find(row=>row.line===line);
+    if (item) {
+      const index=filtered.indexOf(item);
+      if (index<0) {
+        feedback.textContent=tr('Строка № ')+line+tr(' не входит в текущую выборку.');
+        if (item.url) {
+          el('outsideLine').hidden=false;
+          el('outsideLine').onclick=()=>inspectEntry(item);
+        } else feedback.textContent+=' '+tr('Ячейка ссылки пуста.');
+        return;
+      }
+      selectedLine=line;
+      pageIndex=Math.floor(index/pageSize);
+      renderPage();
+      focusLine();
+      return;
+    }
+    feedback.textContent=tr('Здесь нет записи. Укажите первую строку записи, пропустив заголовок и пустые строки.');
+  }
+  lineNumber.setAttribute('aria-invalid','true');
+  lineNumber.focus();
+};
+
 function renderPage() {
   const from=pageIndex*pageSize;
   const entries=el('entries');
@@ -132,23 +219,26 @@ function renderPage() {
   el('range').textContent=filtered.length ? tr('Показано ')+(from+1)+'–'+Math.min(filtered.length,from+pageSize)+tr(' из ')+filtered.length : tr('Нет строк с таким результатом.');
   for (const item of filtered.slice(from,from+pageSize)) {
     const row=add(entries,'div','','batchRow');
+    row.dataset.line=item.line;
+    if (item.line===selectedLine) {
+      row.setAttribute('aria-current','true');
+      row.tabIndex=-1;
+    }
     add(row,'span','№ '+item.line,'hint');
     const body=add(row,'div','');
     if (item.site!=='—') add(body,'strong',item.site);
-    add(body,'div',item.message);
+    const cause=issueFilter.value && item.diagnostics.find(d=>d.code===issueFilter.value);
+    add(body,'div',cause ? cause.summary : item.message);
+    if (item.code) {
+      const code=add(body,'code',cause ? cause.code : item.code,'issueCode');
+      if (item.diagnostics.length>1) code.textContent+='  +'+(item.diagnostics.length-1);
+    }
     if (item.duplicate) add(body,'small',tr('Повтор строки ')+item.duplicate,'hint');
     add(row,'span',item.status==='error' ? tr('Ошибка') : labels[item.status],item.status+' badge');
     if (item.url) {
       const open=add(row,'button',tr('Разобрать'));
       open.setAttribute('aria-label',tr('Разобрать строку ')+item.line);
-      open.onclick=()=>{
-        mode('single');
-        masked=true;
-        load(item.url);
-        if (el('report').hidden) input.focus();
-        else el('report').focus();
-        el('single').scrollIntoView();
-      };
+      open.onclick=()=>inspectEntry(item);
     }
   }
   el('pager').hidden=filtered.length<=pageSize;
@@ -156,6 +246,7 @@ function renderPage() {
   el('nextBatch').disabled=from+pageSize>=filtered.length;
 }
 function changePage(delta) {
+  resetJump();
   pageIndex+=delta;
   renderPage();
   el('range').scrollIntoView({block:'start'});
@@ -163,14 +254,17 @@ function changePage(delta) {
 el('prevBatch').onclick=()=>changePage(-1);
 el('nextBatch').onclick=()=>changePage(1);
 function refreshAnalytics() {
-  const box=el('breakdown');
-  box.replaceChildren();
+  cancelExport();
   el('exportStatus').textContent='';
   el('supportText').hidden=true;
   el('supportText').value='';
   el('exportTitle').textContent=tr('Строк в отчёте — ')+filtered.length;
-  for (const id of ['saveExcel','saveCsv','copySupport']) el(id).disabled=!filtered.length;
   el('insights').hidden=!filtered.length;
+  renderInsights();
+}
+function renderInsights() {
+  const box=el('breakdown');
+  box.replaceChildren();
   if (!el('insights').open || !filtered.length) return;
   const sheets=makeReport(filtered,el('includeNames').checked);
   for (const sheet of sheets.slice(2)) {
@@ -186,39 +280,44 @@ function refreshAnalytics() {
     if (sheet.rows.length>5) add(block,'small',tr('Показаны первые 5. Полная таблица есть в Excel.'),'hint');
   }
 }
-el('insights').ontoggle=refreshAnalytics;
+el('insights').ontoggle=renderInsights;
 el('includeNames').onchange=refreshAnalytics;
-function downloadReport(excel) {
-  const notice=el('exportStatus');
-  try {
-    const report=makeReport(filtered,el('includeNames').checked);
-    const type=excel ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv;charset=utf-8';
-    const file=new Blob([excel ? workbook(report) : csvText(report)],{type});
-    const link=document.createElement('a');
-    link.href=URL.createObjectURL(file);
-    link.download='booking-report'+(excel?'.xlsx':'.csv');
-    link.click();
-    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-    notice.textContent=tr('Подготовлен ')+(excel?'Excel':'CSV')+tr(' · строк — ')+filtered.length+'.';
-  } catch(error) { notice.textContent=error.message; }
-}
-el('saveExcel').onclick=()=>downloadReport(true);
-el('saveCsv').onclick=()=>downloadReport(false);
 el('copySupport').onclick=async()=>{
+  const version=++exportVersion;
   const field=el('supportText');
-  const text=supportText(makeReport(filtered));
+  const text=supportText(makeReport(filtered),issueFilter.value);
   field.value=text;
   field.hidden=false;
   try {
     await navigator.clipboard.writeText(text);
-    if (field.value===text) el('exportStatus').textContent=tr('Сводка скопирована.');
+    if (version===exportVersion) el('exportStatus').textContent=tr('Сводка скопирована.');
   } catch {
-    if (field.value!==text) return;
+    if (version!==exportVersion || el('batch').hidden) return;
     field.focus();
     field.select();
     el('exportStatus').textContent=tr('Скопируйте выделенную сводку вручную.');
   }
 };
+function applyIssueFilter() {
+  const code=issueFilter.value;
+  filtered=code ? category.filter(item=>item.diagnostics.some(d=>d.code===code)) : category;
+  pageIndex=0;
+  resetJump();
+  refreshAnalytics();
+  renderPage();
+}
+issueFilter.onchange=applyIssueFilter;
+function selectCategory(button,rows) {
+  for (const b of el('totals').children) b.setAttribute('aria-pressed',String(b===button));
+  category=rows;
+  issueFilter.replaceChildren();
+  add(issueFilter,'option',tr('Все причины')+' · '+rows.length).value='';
+  const issues=countIssues(rows);
+  for (const {code,summary,count} of issues)
+    add(issueFilter,'option',count+' · '+summary+' ['+code+']').value=code;
+  issueFilter.disabled=!issues.length;
+  applyIssueFilter();
+}
 function showBatch() {
   const totals=el('totals');
   const filters=activeRules ? {...labels,rules:tr('Нарушения')} : labels;
@@ -227,18 +326,9 @@ function showBatch() {
     const button=add(totals,'button','');
     add(button,'strong',String(rows.length));
     add(button,'span',label);
-    button.setAttribute('aria-pressed',String(key==='all'));
-    button.onclick=()=>{
-      for (const b of totals.children) b.setAttribute('aria-pressed',String(b===button));
-      filtered=rows;
-      pageIndex=0;
-      refreshAnalytics();
-      renderPage();
-    };
+    button.onclick=()=>selectCategory(button,rows);
   }
-  filtered=results;
-  refreshAnalytics();
-  renderPage();
+  selectCategory(totals.firstElementChild,results);
   el('batchReport').hidden=false;
 }
 async function runBatch() {

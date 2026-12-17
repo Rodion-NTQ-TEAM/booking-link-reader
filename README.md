@@ -15,6 +15,12 @@ Booking Link Reader помогает маркетологу отеля пров�
 
 ![Пример отчёта](demo-1280.png)
 
+## Как найти ошибку по номеру строки
+
+Откройте [пример списка](https://rodion-ntq-team.github.io/booking-link-reader/#batch), введите **3** в поле «Строка исходного файла» и нажмите Enter. Приложение выделит строку с некорректной датой. Ещё одно нажатие Enter откроет разбор. Кнопки «Предыдущая ссылка» и «Следующая ссылка» перемещают по выбранным ссылкам, в том числе через границу страницы. «К списку» возвращает к текущей записи.
+
+Номер соответствует первой физической строке записи в файле. Заголовок, пустые строки и продолжение многострочной ячейки учитываются в нумерации. Если запись скрыта фильтром, её можно разобрать отдельно. Состав выгрузки при этом сохранится.
+
 ## Правила кампании
 
 [Панель на компьютере](rules-1280.png) · [На телефоне](rules-360.png)
@@ -58,6 +64,8 @@ Booking Link Reader помогает маркетологу отеля пров�
 
 При импорте форма сохраняет дополнительные параметры и фрагмент после #. Пока базовый адрес не менялся, у отредактированных условий сохраняются исходные имена, а нетронутые непустые значения сохраняют кодировку. Пустые поля формы пропускаются. Если одно условие задано несколько раз, сначала оставьте одно значение в исходной ссылке. Для tl-room и arrival-day-of-week нет отдельных полей, они остаются в адресе. Черновик хранится до обновления страницы или очистки формы. Приложение не проверяет наличие мест и действие скидки.
 
+Кнопка «К полю» под замечанием в конструкторе переводит фокус на соответствующее поле и при необходимости раскрывает рекламные метки. Блокирующие ошибки отмечены в форме. Предупреждения кампании сами по себе не мешают подготовить ссылку.
+
 ## Массовая проверка
 
 [Открыть список с примером](https://rodion-ntq-team.github.io/booking-link-reader/#batch) · [Пример CSV](example.csv) · [На телефоне](batch-360.png)
@@ -74,7 +82,17 @@ Booking Link Reader помогает маркетологу отеля пров�
 
 Если имя кампании совпадает с надписью «Без метки» или «Несколько значений», служебная строка получает пометку «Служебная группа». Имя реальной кампании остаётся исходным в аналитике, Excel и CSV.
 
-Выберите карточку результата, например «Ошибки». Отчёт включает все страницы выбранной категории. Чтобы выгрузить весь список, выберите «Всего».
+Выберите карточку результата, например «Ошибки». В меню «Причина замечания» можно оставить строки с одной конкретной проблемой. У каждой причины указано количество затронутых строк. Одна строка с двумя разными проблемами попадёт в обе группы. В отчёт входят все страницы текущей выборки. Чтобы сбросить фильтры, нажмите «Всего».
+
+Коды в диагностике, сводке и выгрузке одинаковы в обоих языках. Например, если в нескольких ссылках пропал промокод, примените шаблон «Проморассылка» и выберите причину `RULE_PROMO`. При копировании сводки она будет первой в списке замечаний.
+
+| Код | Что проверить |
+|---|---|
+| `RULE_PROMO` | Есть ли непустой промокод, обязательный для выбранной кампании |
+| `DATE_INVALID` | Календарная дата и формат ГГГГ-ММ-ДД |
+| `AGE_COUNT` | Число детей и количество перечисленных возрастов |
+| `MISSING_SEPARATOR` | Знак `&` между параметрами |
+| `EMPTY_CELL` | Правильно ли выбран столбец со ссылками |
 
 - **CSV** содержит номера исходных строк, сайт, кампанию, статус, номер первого вхождения для повторов и диагностику. Формат UTF-8 с BOM, разделитель — точка с запятой.
 - **Excel** содержит пять листов с закреплёнными заголовками и фильтрами. В книге есть сводка, список строк, группировка по сайтам и кампаниям и частота замечаний. Одна строка может содержать несколько замечаний.
@@ -84,7 +102,7 @@ Booking Link Reader помогает маркетологу отеля пров�
 
 В файлах и аналитике названия заменены номерами внутри текущей выборки. Можно явно включить домены и названия кампаний. Проверяйте содержимое меток перед передачей файла. Сводка для поддержки всегда исключает названия. Исходные адреса и значения поля промокода не экспортируются. Таблица результатов на странице по-прежнему показывает домены.
 
-Экспорт работает локально. Для упаковки XLSX используется [fflate 0.8.4](vendor/fflate-0.8.4.js) под [лицензией MIT](vendor/fflate-LICENSE.txt).
+Экспорт работает локально. На сайте, в расширении и офлайн-архиве Excel для выборок от 250 строк создаётся в фоновом потоке. Сборку можно остановить. Изменение фильтра, состава списка или видимости названий отменяет прежнюю выгрузку. Если браузер блокирует фоновые потоки или вы открыли файл index.html прямо из исходников, доступен обычный экспорт. Для упаковки XLSX используется [fflate 0.8.4](vendor/fflate-0.8.4.js) под [лицензией MIT](vendor/fflate-LICENSE.txt).
 
 Пустые строки пропускаются. Пустая ячейка ссылки в заполненной строке считается ошибкой. Номера соответствуют физическим строкам файла с учётом заголовка. Повтором считается каждое следующее вхождение того же адреса после удаления внешних пробелов. Повторы входят в общий итог и сохраняют собственный статус.
 
@@ -183,6 +201,8 @@ reader.js преобразует URL в список полей, ошибки и
 
 После **npm ci** и **npx playwright-core install chromium** выполните **npm run extension**. Тест запускает собранное расширение в отдельном профиле Chromium на локальной странице. Команда **npm run browser -- dist/offline/index.html** проверяет распакованное приложение. В профиле пользователя ничего не устанавливается.
 
+После сборки выполните **npm run exports**. Проверка сохранит CSV и Excel из браузера в dist/checks. Для независимого чтения файлов установите в виртуальном окружении **python -m pip install --only-binary=:all: --require-hashes -r tests/requirements.txt** и запустите **python tests/verify_exports.py**. Скрипт сверит ячейки, повторы, диагностику и отсутствие исходных адресов. Python нужен только для этой проверки.
+
 ## English
 
 [Live app](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en) · [Compare links](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#compare) · [Try a batch](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#batch) · [Download](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/latest)
@@ -190,6 +210,8 @@ reader.js преобразует URL в список полей, ошибки и
 Check hotel booking links before sending a campaign. Compare the hotel’s original link with an email, restore missing values in a copy, or [build a guest link](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#builder). Review the rate, dates, guest counts and estimated check-out. Confirm prices, availability and discounts in the hotel’s booking engine. This independent tool has no access to TravelLine accounts.
 
 In Batch, paste a list or import a UTF-8 CSV, TSV or TXT file up to 5 MB and 10,000 rows. Apply Campaign rules to check the minimum stay, expected rate ID, promo code presence and UTM tags. Filter by Violations to export just the affected rows to CSV or Excel. Reports omit names by default. The support summary always omits URLs, names and parameter values.
+
+Use **Source row** to jump to a record by its first physical line in the original file. Inspect a link outside the filter without changing the report. Narrow the selection by issue type, then export or copy the support summary. Rule codes such as `DATE_INVALID` and `RULE_PROMO` are the same in both languages. Excel exports of 250 or more rows run in a local worker where supported. Changing the selection cancels a pending export.
 
 Check the source URL if the report flags a missing separator or a literal `&amp;`. Suspect fields are masked in reports and these links are excluded from history. When columns tie, choose one and run the check again. A new extension scan clears the previous scan and asks before replacing a manual list.
 

@@ -1,3 +1,19 @@
+## Booking Link Reader 1.1.0
+
+[Попробовать список](https://rodion-ntq-team.github.io/booking-link-reader/#batch) · [Инструкция](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/blob/v1.1.0/README.md)
+
+- По номеру строки из отчёта можно перейти к записи в исходном списке. Введите **3** в примере и нажмите Enter. Разбор соседних ссылок и возврат в список сохраняют фильтры.
+- Фильтр по причине уточняет выборку для CSV, Excel и сводки поддержки. Коды замечаний одинаковы в русском и английском интерфейсах.
+- Кнопка «К полю» в конструкторе открывает нужное поле, включая скрытые рекламные метки.
+- Большие книги Excel создаются в фоновом потоке при поддержке браузером. Выгрузку можно отменить. При смене фильтра приложение не скачивает устаревший результат.
+- Автоматическая проверка открывает скачанные книги через openpyxl и сверяет данные с CSV.
+
+Распакуйте **booking-link-reader-offline-1.1.0.zip** и откройте index.html. Для Chromium выберите папку из **booking-link-reader-extension-1.1.0.zip** в режиме разработчика на chrome://extensions. Для проверки архивов используйте SHA256SUMS.txt.
+
+### English
+
+Jump to a source row, review nearby links and filter a report by issue type. Diagnostic codes match across languages. Go directly to the affected field in the builder. Large Excel exports run in the background where supported and can be cancelled. Extract the offline ZIP and open index.html, or load the unpacked extension in Chromium.
+
 ## Booking Link Reader 1.0.1
 
 - Разбор предупреждает о пропущенном `&` между полями и разделителях `&amp;` из HTML. Подозрительные значения скрываются в отчёте, такие ссылки исключаются из истории. Исходная строка остаётся без изменений.

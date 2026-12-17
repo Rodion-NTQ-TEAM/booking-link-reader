@@ -96,7 +96,10 @@ function checkEntry({line,url},seen,rules=null) {
   const duplicate=url ? seen.get(url) : undefined;
   if (url && !duplicate) seen.set(url,line);
   const result={line,url,duplicate,site:'—',status:'error'};
-  if (!url) return {...result,message:tr('Пустая ячейка')};
+  function invalid(code,summary) {
+    return {...result,code,message:summary,notes:['['+code+'] '+summary],diagnostics:[{code,level:'error',summary,keys:[]}]};
+  }
+  if (!url) return invalid('EMPTY_CELL',tr('Пустая ячейка. Проверьте столбец со ссылками.'));
   try {
     const report=readBatchLink(url,undefined,rules);
     result.ruleCount=report.violations.length;
@@ -104,10 +107,25 @@ function checkEntry({line,url},seen,rules=null) {
     const campaigns=new Set(report.rows.filter(row=>row.key==='utm_campaign').map(row=>row.value.trim()).filter(Boolean));
     result.campaign=campaigns.size>1 ? null : [...campaigns][0];
     result.notes=report.notes;
+    result.diagnostics=report.diagnostics;
     result.status=report.errors.length ? 'error' :
       report.warnings.length || report.unknown || !report.hasBooking ? 'warning' : 'ok';
-    result.message=report.errors[0] || report.violations[0]?.message || report.notes[0] || report.verdict;
-  } catch (error) { result.message=error.message; }
+    const priority=report.diagnostics.find(d=>d.level==='error') ||
+      report.diagnostics.find(d=>d.code.startsWith('RULE_')) || report.diagnostics[0];
+    result.code=priority?.code;
+    result.message=priority?.summary || report.verdict;
+  } catch (error) {
+    if (typeof error.code==='string' && error.code.startsWith('URL_')) return invalid(error.code,error.message);
+    return invalid('CHECK_FAILED',tr('Не удалось проверить строку. Сверьте исходную ссылку.'));
+  }
   return result;
 }
-if (typeof module!=='undefined') module.exports={importRows,batchEntries,checkEntry};
+function countIssues(rows) {
+  const counts=new Map();
+  for (const row of rows) for (const {code,summary} of row.diagnostics) {
+    if (!counts.has(code)) counts.set(code,{code,summary,count:0});
+    counts.get(code).count++;
+  }
+  return [...counts.values()].sort((a,b)=>b.count-a.count);
+}
+if (typeof module!=='undefined') module.exports={importRows,batchEntries,checkEntry,countIssues};

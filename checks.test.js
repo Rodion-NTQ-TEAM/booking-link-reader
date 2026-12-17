@@ -3,6 +3,16 @@ const assert = require('node:assert/strict');
 const {readLink,compareLinks,recoverable,restoreLink} = require('./reader');
 const parse = query => readLink('https://hotel.example/?'+query,'2026-12-12');
 const diff = (a,b) => compareLinks(parse(a),parse(b));
+test('diagnostic codes do not depend on aliases, raw keys or user-supplied values',()=>{
+  const codes=q=>parse(q).diagnostics.map(d=>d.code);
+  assert.deepEqual(codes('special-offer=2&be-offer=1'),['CONFLICT_BE_OFFER']);
+  assert.deepEqual(codes('be-offer=1&special-offer=2'),['CONFLICT_BE_OFFER']);
+  assert.deepEqual(codes('date=2030-02-31&nights=0'),['DATE_INVALID','INVALID_NIGHTS']);
+  const report=parse('utm_PRIVATE=&PRIVATE=x&PRIVATE=y&nights=2&promo-code-plain=PRIVATE');
+  assert.doesNotMatch(JSON.stringify(report.diagnostics)+report.brief,/PRIVATE/);
+  assert.match(report.brief,/\[REPEATED_KEY\]/);
+  assert.deepEqual(codes('children=2&children-age=3'),['AGE_COUNT']);
+});
 test('flag missing separators without manufacturing a promo parameter',()=>{
   const query='be-offer=42promo-code-plain=PRIVATE';
   const report=readLink('https://hotel.example/?'+query,undefined,{promo:true});
