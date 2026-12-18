@@ -52,6 +52,43 @@ def verify(name):
     print(name, "verified all 1000 rows and five worksheets")
 
 
+def verify_registries():
+    url = "https://private.example/?adults=2&nights=3"
+    with (ROOT / "diff.csv").open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.reader(stream, delimiter=";"))
+    assert len(rows) == 10001
+    with ZipFile(ROOT / "diff.xlsx") as archive:
+        raw = b"".join(archive.read(k) for k in archive.namelist()).decode()
+    assert all(value not in raw + str(rows) for value in ["PRIVATE", "private.example", "=1+2", "000001"])
+    book = load_workbook(ROOT / "diff.xlsx", read_only=True)
+    summary, details = book.worksheets
+    assert list(summary.values)[1] == (10000, 0, 0, 0, 0, 0)
+    for i, row in enumerate(details.values):
+        assert [str(v or "") for v in row] == rows[i]
+        if i:
+            assert row[:3] == (i + 1, 10003 - i if i < 10000 else 2, "Изменены")
+            assert row[4:6] == ("Промокод", "Промокод")
+    assert i == 10000
+    book.close()
+    for name in ["copy", "filtered-copy"]:
+        book = load_workbook(ROOT / (name + ".xlsx"), read_only=True)
+        assert book.sheetnames == ["Копия"]
+        for i, row in enumerate(book.active.rows):
+            assert all(cell.data_type != "f" for cell in row)
+            if not i:
+                assert [v.value for v in row] == ["URL", "ID", "Comment"]
+                continue
+            num = 10000 - i
+            restored = name == "copy" or num == 1
+            assert row[0].value == url + (f"&promo-code-plain=PRIVATE{num}" if restored else "")
+            assert row[1].value == f"{num:06}"
+            assert row[2].value == (" line 1\nline 2 " if i == 1 else "=1+2")
+        assert i == 10000
+        book.close()
+    print("Verified 10,000 diff rows in CSV and Excel and both 10,000-row copies")
+
+
 if __name__ == "__main__":
     for sample in ["private", "named", "english"]:
         verify(sample)
+    verify_registries()

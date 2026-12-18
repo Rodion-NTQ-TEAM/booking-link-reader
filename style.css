@@ -31,7 +31,7 @@ button:hover { border-color:var(--accent) }
 button:focus-visible,textarea:focus-visible,summary:focus-visible { outline:3px solid var(--accent); outline-offset:2px }
 .primary { background:var(--accent); color:var(--card); font-weight:600; padding-inline:24px }
 #mask { margin-left:auto }
-#demoHint { margin:0 0 12px; color:var(--accent); font-size:14px; font-weight:600 }
+#demoHint,#registryDemo { margin:0 0 12px; color:var(--accent); font-size:14px; font-weight:600 }
 #rowContext { margin:0 0 12px; padding:10px; background:var(--soft); border-radius:12px }
 #rowOrigin { margin-right:auto; font-size:15px }
 #samples,footer,details,#summary { font-size:14px; color:var(--muted) }
@@ -256,4 +256,74 @@ details label { display:block; margin-block:15px }
   .modes,.builderFields,#totals,#stay,.change { grid-template-columns:minmax(0,1fr) }
   button,summary,.bar>* { min-width:0; max-width:100%; overflow-wrap:anywhere }
   h1 { font-size:23px }
+}
+#hotelOptions { margin-block:12px; padding:14px; background:var(--bg); color:var(--ink); font-size:14px; overflow-wrap:anywhere }
+#hotelOptions summary { color:var(--accent); font-weight:600 }
+#rulesForm #ruleHotel,#rulePairs { background:var(--card) }
+#registry { overflow-wrap:anywhere }
+#registry h1 { margin-bottom:8px }
+#registry p,#registryReport { font-size:14px }
+#registry p { margin:8px 0 14px }
+#registryForm>p { margin:12px 0 0 }
+#registry #registryNotice { margin:16px 0; color:var(--muted) }
+#registryInputs,.registryColumns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px }
+#registryInputs fieldset { border:0; min-width:0; padding:0; margin:0 }
+#registryInputs legend { padding:0 0 10px; font-size:18px; font-weight:650; letter-spacing:-.025em }
+#registryInputs textarea { margin-block:12px; font-size:14px }
+#registryInputs .bar span { flex:1; min-width:0 }
+#registry label { min-width:0; max-width:100%; font-size:14px; font-weight:600 }
+#registry input[type=checkbox] { width:18px; height:18px; margin:0 4px; accent-color:var(--accent); vertical-align:middle }
+#registry input[type=search],#registry select { margin-top:5px; background:var(--bg); color:inherit; border:1px solid var(--line); padding:9px; font:400 16px system-ui,sans-serif; width:100%; min-width:0; border-radius:8px; display:block; min-height:42px }
+#registry .bar select { width:auto; max-width:100%; display:inline-block; margin:0 0 0 6px }
+#registry :is(input,select):focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+#registry button:disabled { opacity:.55; cursor:default }
+.registryColumns { gap:8px; margin-top:10px }
+#registryTotals { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px }
+#registryTotals button { font-size:13px; padding:10px; color:var(--muted); text-align:left }
+#registryTotals strong { display:block; color:var(--ink); font-size:23px; font-variant-numeric:tabular-nums }
+#registryTotals :is([value=missing],[value=invalid]) strong,.loss { color:var(--bad) }
+#registryTotals :is([value=changed],[value=conflict]) strong { color:var(--warn) }
+#registryTotals [aria-pressed=true] { border-color:var(--accent); background:var(--soft); color:var(--accent) }
+#registryFilters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) auto; align-items:end; gap:12px; margin:16px 0 }
+#registryFilters label:last-child { padding:10px 0 }
+#registryCount { margin:0; font-size:17px }
+#registry .result-head { padding:14px; background:var(--bg); border-radius:10px }
+#registry .result-head .hint { font-size:13px }
+#registryExport:not(:empty),#cancelRegistryExport { margin-top:12px; color:var(--accent) }
+#repairPanel { margin-top:12px; padding:12px 14px; color:var(--ink); font-size:14px }
+#repairPanel summary { color:var(--accent); font-weight:650 }
+#repairChoices label { padding:8px 10px; background:var(--bg); border-radius:8px; margin:0 0 12px; cursor:pointer }
+#repairPanel p:empty { margin:0 }
+#repairLines { line-height:1.75; font-variant-numeric:tabular-nums }
+#registry #registryRange { color:var(--muted); margin:16px 0 8px }
+.registryRow { display:grid; grid-template-columns:140px minmax(0,1fr) 116px 110px; gap:12px; padding:14px 0; border-top:1px solid var(--line); align-items:center }
+.registryLine { font-variant-numeric:tabular-nums }
+.registryLine bdi,.registryRow small { display:block }
+.registryLine bdi { font-weight:600; white-space:pre-wrap }
+.registryRow .badge { margin:0; padding:4px 8px; width:fit-content }
+.registryDetails { grid-column:1/-1; background:var(--bg); padding:12px; border-radius:10px }
+.registryDetails .change:first-child { border-top:0 }
+#registryPager,#repairPager { justify-content:space-between; margin-top:12px }
+@media(max-width:940px) {
+  #registryTotals { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  #registryTotals button:first-child { grid-column:span 2 }
+}
+@media(max-width:800px) {
+  .modes button:last-child { grid-column:1/-1 }
+  #registryInputs,#registryFilters { grid-template-columns:minmax(0,1fr); gap:8px }
+  .registryRow { grid-template-columns:minmax(0,1fr) auto; gap:8px }
+  .registryRow .badge { grid-column:2; grid-row:1 }
+  .registryRow>div:nth-child(2),.registryRow>button { grid-column:1/-1 }
+}
+@media(max-width:540px) {
+  #registryTotals { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #registryTotals button { padding:7px; display:flex; align-items:center; gap:7px; line-height:1.2 }
+  #registryTotals strong { font-size:17px }
+  #registry .result-head .bar { width:100% }
+  #registry .result-head button { padding-inline:6px; flex-grow:1 }
+}
+@media(max-width:319px) {
+  #registryTotals,.registryColumns,.registryRow { grid-template-columns:minmax(0,1fr) }
+  #registryTotals button:first-child,.registryRow .badge { grid-column:auto; grid-row:auto }
+  #registry .bar select { margin:4px 0 }
 }

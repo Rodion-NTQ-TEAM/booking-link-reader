@@ -104,6 +104,12 @@ async function testExtension() {
     await tab.close();
     await report.locator('#extension button').last().click();
     await report.getByText(/Вкладка изменилась/).waitFor();
+    await report.click('#registryMode');
+    await report.click('#sampleRegistry');
+    await report.waitForSelector('#registryReport');
+    await report.selectOption('#registryReason','promo');
+    assert.equal(await report.locator('.registryRow').count(),1);
+    assert.doesNotMatch(await report.innerText('#registryReport'),/WEEKEND|PRIVATE/);
     console.log('Extension action, masked URL, comparison, rescan, manual draft, scan limit, changed and closed tabs passed.');
   } finally {server.close();await context.close();}
 }

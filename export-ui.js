@@ -10,70 +10,79 @@ function disposeWorker(job) {
   job.worker?.terminate();
   if (job.blob) URL.revokeObjectURL(job.blob);
 }
-function cancelExport() {
+function saveFile(name,data,type) {
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([data],{type}));
+  link.download=name;
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  link.click();
+}
+function cancelExport(owner=exportStatus) {
+  if (exportJob && exportJob.status!==owner) return;
   exportVersion++;
   if (exportJob) {
     disposeWorker(exportJob);
+    exportJob.controls(false);
     exportJob=null;
-    exportStatus.textContent=tr('Выгрузка отменена.');
+    owner.textContent=tr('Выгрузка отменена.');
   }
-  exportControls(false);
+  if (owner===exportStatus) exportControls(false);
 }
 function downloadReport(excel) {
   if (exportJob || !filtered.length) return;
   exportVersion++;
-  const job=exportJob={};
+  startExport({excel,count:filtered.length,name:'booking-report',status:exportStatus,controls:exportControls,
+    project:()=>makeReport(filtered,el('includeNames').checked)});
+}
+function startExport({excel,count,name,status,controls,project,privateCopy=false}) {
+  if (exportJob || !count) return;
+  const job=exportJob={status,controls};
   const kind=excel ? 'Excel' : 'CSV';
-  const count=filtered.length;
-  const tooLong=tr('В Excel не помещается длинное значение. Скройте названия или скачайте CSV.');
-  const failed=tr('Не удалось создать файл. Повторите выгрузку или скачайте CSV.');
+  const tooLong=privateCopy ? tr('Копия не создана. В ячейке больше 32 767 символов.') : tr('В Excel не помещается длинное значение. Скройте названия или скачайте CSV.');
+  const failed=privateCopy ? tr('Не удалось создать копию. Проверьте данные и повторите выгрузку.') : tr('Не удалось создать файл. Повторите выгрузку или скачайте CSV.');
   const description=' '+kind+tr(' · строк — ')+count+'.';
-  exportControls(true);
-  exportStatus.textContent=tr('Готовим файл')+description;
+  controls(true);
+  status.textContent=tr('Готовим файл')+description;
   function finish(data,error) {
     if (job!==exportJob) return;
     disposeWorker(job);
     exportJob=null;
-    exportControls(false);
+    controls(false);
     if (error) {
-      exportStatus.textContent=error===tooLong ? tooLong : failed;
+      status.textContent=error===tooLong ? tooLong : failed;
       return;
     }
     try {
       const type=excel ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv;charset=utf-8';
-      const link=document.createElement('a');
-      link.href=URL.createObjectURL(new Blob([data],{type}));
-      link.download='booking-report'+(excel?'.xlsx':'.csv');
-      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-      link.click();
-      exportStatus.textContent=tr('Подготовлен ')+description.trimStart();
-    } catch { exportStatus.textContent=failed; }
+      saveFile(name+(excel?'.xlsx':'.csv'),data,type);
+      status.textContent=tr('Подготовлен ')+description.trimStart();
+    } catch { status.textContent=failed; }
   }
   function start() {
     if (job!==exportJob) return;
     let report;
-    try { report=makeReport(filtered,el('includeNames').checked); }
+    try { report=project(); }
     catch { finish(null,failed); return; }
     function local() {
       if (job!==exportJob) return;
-      try { finish(excel ? workbook(report) : csvText(report)); }
+      try { finish(excel ? workbook(report,tooLong) : csvText(report)); }
       catch (error) { finish(null,error.message); }
     }
     const bundled=typeof localWorkerSource==='string';
     if (!excel || count<250 || !window.Worker || (!bundled && location.protocol==='file:')) return local();
     try {
       if (bundled) job.blob=URL.createObjectURL(new Blob([localWorkerSource],{type:'text/javascript'}));
-      const worker=job.worker=new Worker(job.blob || 'export-worker.js?v=110');
+      const worker=job.worker=new Worker(job.blob || 'export-worker.js?v=120');
       worker.onmessage=({data})=>finish(data.bytes,data.error);
       worker.onerror=event=>{event.preventDefault();local();};
       worker.onmessageerror=local;
       job.timer=setTimeout(()=>finish(null,failed),30000);
-      // Only the report projection crosses the boundary, never the source URLs.
+      // Only an explicitly requested private copy contains the original data.
       worker.postMessage({report,tooLong});
     } catch { local(); }
   }
   job.timer=setTimeout(start,16);
 }
-el('cancelExport').onclick=cancelExport;
+el('cancelExport').onclick=()=>cancelExport();
 el('saveExcel').onclick=()=>downloadReport(true);
 el('saveCsv').onclick=()=>downloadReport(false);

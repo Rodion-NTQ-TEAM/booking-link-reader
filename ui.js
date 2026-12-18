@@ -9,7 +9,8 @@ function mode(active) {
   if (active!=='batch' && !el('batch').hidden) cancelExport();
   if (active!=='pair' && !el('pair').hidden) hideRestoredAddress();
   if (active!=='builder' && !el('builder').hidden) showDraftCode(false);
-  for (const [id,button] of [['single','singleMode'],['pair','compareMode'],['batch','batchMode'],['builder','builderMode']]) {
+  if (active!=='registry' && !el('registry').hidden) leaveRegistry();
+  for (const [id,button] of [['single','singleMode'],['pair','compareMode'],['batch','batchMode'],['registry','registryMode'],['builder','builderMode']]) {
     el(id).hidden=id!==active;
     el(button).setAttribute('aria-pressed',String(id===active));
   }

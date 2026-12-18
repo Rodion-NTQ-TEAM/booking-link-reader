@@ -6,6 +6,35 @@ Booking Link Reader помогает маркетологу отеля пров�
 
 Независимый проект без доступа к аккаунтам TravelLine. Цену, наличие мест и действие скидки нужно подтвердить в модуле отеля.
 
+## Как сверить рассылку с исходной таблицей
+
+[Открыть пример двух таблиц](https://rodion-ntq-team.github.io/booking-link-reader/#registry) · [Мобильный экран](registry-360.png)
+
+В примере выберите «Пропал промокод» в меню «Что проверить». У записи из строки 2 исходного файла пропал промокод в строке 4 новой таблицы. «Подробнее» покажет потерянное поле и скроет значение. В разделе «Восстановить поля в копии» отметьте промокод и нажмите «Проверить копию».
+
+1. В режиме «Две таблицы» загрузите исходный и новый файлы в UTF-8 или вставьте диапазоны из Excel. Поддерживаются CSV и TSV до 5 МБ, 10 000 строк данных, 100 столбцов и 300 000 ячеек в каждом файле. Для XLSX скопируйте ячейки или сохраните таблицу в CSV. В значениях с разделителем используйте двойные кавычки.
+2. С каждой стороны проверьте разделитель, заголовок и столбцы ID и URL. Столбцы могут быть в разном порядке. Выберите стабильный ID записи, например код предложения. Если строкам нельзя поставить в соответствие общий уникальный ключ, приложение сообщит об этом.
+3. Нажмите «Сравнить таблицы». Одна пара даёт одну строку результата. Номера слева и справа показывают первые физические строки записей до и после. Сравнение учитывает регистр ID и ведущие нули. Коды `001`, `1`, `A` и `a` различаются. Если Excel уже убрал нули, восстановите их в источнике до сверки.
+4. Выберите категорию, уточните причину и при необходимости введите часть ID. «Показать ID» действует только на экране. CSV и Excel содержат всю выборку со всех страниц, номера строк, названия изменённых и потерянных полей, замечания до и после. ID, исходные URL, произвольные ключи и их значения в отчёт не попадают.
+
+| Результат | Как читать |
+|---|---|
+| Изменены | Поменялись адрес, условия, UTM, дополнительные параметры или запись поля. Перестановка разных параметров сама по себе не считается изменением |
+| Пропали / Новые | Уникальный ID встречается только в одном файле |
+| Конфликт ID | Пустой ID, пробелы по краям, служебные символы или повтор. Если ID повторяется с любой стороны, каждая запись с ним показана отдельно |
+| Не сравнить | У пары с общим ID пустая или нечитаемая ссылка |
+| Совпадают | При сравнении адреса и параметров различий нет. Предупреждения и ошибки самих ссылок видны отдельно |
+
+![Сравнение рассылки по ID](registry-1280.png)
+
+### Исправленная копия
+
+Выберите фильтр и поля для восстановления. Приложение берёт только отсутствующие или пустые поля без конфликтов. Сайт и путь должны совпасть. Изменения других условий проживания, ошибки, спорные повторы и фрагменты после `#` ограничивают автоматический перенос. Каждая исправленная ссылка проходит повторную проверку, включая действующие правила. Если остаются замечания, строка сохраняется в исходном виде. В предпросмотре перечислены номера строк новой таблицы и восстановленные поля.
+
+**Копия Excel содержит всю новую таблицу, включая полные адреса, промокоды и остальные столбцы.** В неё попадают только проверенные исправления из текущей выборки. Подтвердите состав файла перед скачиванием. Для передачи в поддержку используйте обезличенный отчёт. Исходные файлы остаются на устройстве без изменений.
+
+В копии значения записываются как текст, включая ID с нулями и выражения со знаком `=`. Порядок записей сохраняется. Пустые строки между записями пропускаются, переносы строк приводятся к LF. Если значение длиннее 32 767 символов или содержит недопустимые в XML символы, копия не создаётся.
+
 ## Демонстрация за минуту
 
 1. Откройте [сравнение](https://rodion-ntq-team.github.io/booking-link-reader/#compare) и выберите «Пропал промокод». В отчёте видно, какие поля исчезли из письма.
@@ -32,7 +61,13 @@ Booking Link Reader помогает маркетологу отеля пров�
 | Реклама | Заполнены utm_source и utm_campaign |
 | Свои условия | Минимум ночей, точный ID тарифа и любые из трёх обязательных полей |
 
-Правила действуют в разборе одной ссылки, сравнении, списке и конструкторе. Тариф проверяется по be-offer и special-offer. Если указано несколько значений, каждое должно соответствовать правилу. Предупреждения попадут в отчёт, ссылку можно будет скопировать.
+Правила действуют во всех пяти режимах. Тариф проверяется по be-offer и special-offer. Если указано несколько значений, каждое должно соответствовать правилу. Предупреждения попадут в отчёт, ссылку можно будет скопировать.
+
+В разделе «Профиль отеля и перенос правил» укажите адрес страницы без параметров, например `https://hotel.example/booking/`. Проверяются протокол, хост, порт и путь, включая завершающий слеш. При несовпадении появится `RULE_HOTEL`, остальные условия этого профиля для ссылки пропускаются.
+
+При желании задайте до 200 пар ID категории и тарифа, например `120/42, 120/81`. При такой настройке в каждой ссылке нужны одна категория (`be-room` или `room-type`) и один тариф (`be-offer` или `special-offer`) из разрешённой пары. Иначе появится `RULE_PAIR`. Актуальность этих ID проверяет владелец профиля.
+
+«Скачать правила JSON» переносит условия, включая адрес отеля и пары ID. Название шаблона, гостевые ссылки и история в файл не попадают. «Загрузить правила» принимает JSON версии 1 до 32 КБ в UTF-8 и заполняет только черновик. Проверьте адрес и условия перед применением или сохранением.
 
 «Сохранить на устройстве» записывает имя шаблона и условия в хранилище браузера. Вместо значения промокода сохраняется только требование его наличия. «Применить» включает проверку до отключения или перезагрузки. Переключение языка перезагружает страницу, поэтому перед ним скопируйте нужные черновики.
 
@@ -201,7 +236,7 @@ reader.js преобразует URL в список полей, ошибки и
 
 После **npm ci** и **npx playwright-core install chromium** выполните **npm run extension**. Тест запускает собранное расширение в отдельном профиле Chromium на локальной странице. Команда **npm run browser -- dist/offline/index.html** проверяет распакованное приложение. В профиле пользователя ничего не устанавливается.
 
-После сборки выполните **npm run exports**. Проверка сохранит CSV и Excel из браузера в dist/checks. Для независимого чтения файлов установите в виртуальном окружении **python -m pip install --only-binary=:all: --require-hashes -r tests/requirements.txt** и запустите **python tests/verify_exports.py**. Скрипт сверит ячейки, повторы, диагностику и отсутствие исходных адресов. Python нужен только для этой проверки.
+После сборки выполните **npm run exports**. Проверка сохранит CSV и Excel из браузера в dist/checks. Для независимого чтения файлов установите в виртуальном окружении **python -m pip install --only-binary=:all: --require-hashes -r tests/requirements.txt** и запустите **python tests/verify_exports.py**. Скрипт сверит ячейки, повторы, диагностику и отсутствие исходных адресов в отчётах. Для 10 000 пар он проверит порядок строк, текстовые ID и каждое изменение в двух копиях. Python нужен только для этой проверки.
 
 ## English
 
@@ -215,7 +250,11 @@ Use **Source row** to jump to a record by its first physical line in the origina
 
 Check the source URL if the report flags a missing separator or a literal `&amp;`. Suspect fields are masked in reports and these links are excluded from history. When columns tie, choose one and run the check again. A new extension scan clears the previous scan and asks before replacing a manual list.
 
-Choose English before editing. Switching languages reloads the app. Rules apply across all four modes until disabled or reloaded. Save named templates locally to reuse them. If another tab changes your template, select it again or save the draft under a new name.
+[Compare two tables by ID](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#registry). Upload two UTF-8 CSV or TSV files, or paste two ranges from Excel. Each side supports up to 10,000 rows and 5 MB. Check headers and ID and URL columns. IDs preserve leading zeros and case. Duplicate IDs on either side prevent matching for the entire group. Missing IDs and IDs with surrounding whitespace are flagged separately. Review missing, added, changed and unreadable links, filter by reason or search by ID. Reports omit IDs, addresses and values.
+
+Select missing fields and preview repairs. Each candidate must pass all checks again. **The private Excel copy includes the entire new table, full URLs and promo codes.** Edits apply only to selected rows. Share the anonymous report with support instead.
+
+Choose English before editing. Switching languages reloads the app. Rules apply across all five modes until disabled or reloaded. Save named templates locally to reuse them. If another tab changes your template, select it again or save the draft under a new name. A hotel profile checks the site's exact origin and path and optionally up to 200 room type / rate ID pairs. Rules can be transferred as a version 1 JSON file up to 32 KB. Review the imported draft before applying it.
 
 To use the offline ZIP, extract it and open index.html. To install the Chromium extension, extract the extension ZIP, enable Developer mode at chrome://extensions and choose Load unpacked. Select the folder containing manifest.json. Click the extension icon on a hotel page to review the current URL. Click Check links on page to inspect up to 1,000 booking links in the main document without visiting them.
 

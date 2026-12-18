@@ -24,7 +24,7 @@ function chooseSeparator(text) {
   return count ? char : '';
 }
 
-function importRows(raw, separator='auto') {
+function importRows(raw, separator='auto', preserveCells=false) {
   if (raw.length>fileLimit) throw Error(tr('Превышен лимит размера списка.'));
   const text=raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
   if (separator==='auto') separator=chooseSeparator(text);
@@ -32,7 +32,7 @@ function importRows(raw, separator='auto') {
   let line=1, start=1, cells=[], value='', quoted=false, closed=false, total=0;
   function finishCell() {
     if (cells.length>=100 || ++total>300000) throw Error(tr('Слишком много столбцов или ячеек. Оставьте столбец со ссылками.'));
-    cells.push(value.trim());
+    cells.push(preserveCells ? value : value.trim());
     value='';
     closed=false;
   }
@@ -63,7 +63,7 @@ function importRows(raw, separator='auto') {
   const width=rows.reduce((n,r)=>Math.max(n,r.cells.length),0);
   const scores=Array(width).fill(0);
   if (width>1) for (const {cells} of rows) cells.forEach((v,i)=>{
-    if (!/^https?:\/\//i.test(v)) return;
+    if (!/^https?:\/\//i.test(v.trim())) return;
     try {
       const url=new URL(v);
       scores[i]+=1;
@@ -72,10 +72,10 @@ function importRows(raw, separator='auto') {
       }
     } catch {}
   });
-  const named=rows[0].cells.findIndex(v=>heading.test(v));
-  const header=named>=0 && !rows[0].cells.some(v=>/^https?:\/\//i.test(v));
+  const named=rows[0].cells.findIndex(v=>heading.test(v.trim()));
+  const header=named>=0 && !rows[0].cells.some(v=>/^https?:\/\//i.test(v.trim()));
   if (header) rows[0].cells.forEach((v,i)=>{
-    if (heading.test(v) && (scores[i] || !scores.some(Boolean))) scores[i]+=0.5;
+    if (heading.test(v.trim()) && (scores[i] || !scores.some(Boolean))) scores[i]+=0.5;
   });
   const best=Math.max(...scores);
   const column=scores.indexOf(best)===scores.lastIndexOf(best) ? scores.indexOf(best) : null;

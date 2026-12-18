@@ -37,16 +37,21 @@ templateSelect.onchange=()=>{
   const i=templateSelect.selectedIndex;
   const item=[...builtIns,...customs][i];
   editing=i<builtIns.length ? null : item;
-  const data=item.rules;
+  fillRules(item.rules);
+  el('ruleName').value=i<builtIns.length?'':item.name;
+  el('removeRule').disabled=i<builtIns.length;
+  el('ruleNotice').textContent='';
+};
+function fillRules(data) {
   el('minStay').value=data.min || '';
   el('ruleRate').value=data.rate || '';
   el('needPromo').checked=!!data.promo;
   el('needSource').checked=!!data.source;
   el('needCampaign').checked=!!data.campaign;
-  el('ruleName').value=i<builtIns.length?'':item.name;
-  el('removeRule').disabled=i<builtIns.length;
-  el('ruleNotice').textContent='';
-};
+  el('ruleHotel').value=data.hotel || '';
+  el('rulePairs').value=Array.isArray(data.pairs) ? data.pairs.join(', ') : '';
+  el('hotelOptions').open=!!data.hotel;
+}
 try { customs=readTemplates(); } catch {}
 drawTemplates(0);
 templateSelect.onchange();
@@ -81,19 +86,47 @@ function selectedRules() {
     el('ruleNotice').textContent=tr('Используйте числа для тарифа и срока проживания.');
     return;
   }
-  if (!Object.values(rules).some(Boolean)) {
-    el('ruleNotice').textContent=tr('Укажите хотя бы одно условие.');
-    return;
+  rules.hotel=el('ruleHotel').value.trim();
+  rules.pairs=el('rulePairs').value.split(/[,\s]+/).filter(Boolean);
+  try { return validateProfile({version:1,rules}); }
+  catch (error) {
+    el('ruleNotice').textContent=error.message;
   }
-  return rules;
 }
+let profileRevision=0;
+for (const event of ['input','change','click']) el('rulesForm').addEventListener(event,()=>profileRevision++,true);
+el('saveProfile').onclick=()=>{
+  const rules=selectedRules();
+  if (rules) saveFile('booking-rules.json',JSON.stringify({version:1,rules},null,2),'application/json');
+};
+el('loadProfile').onclick=()=>el('profileFile').click();
+el('profileFile').onchange=async()=>{
+  const [file]=el('profileFile').files;
+  if (!file) return;
+  el('profileFile').value='';
+  const current=++profileRevision;
+  try {
+    if (file.size>32768) throw Error();
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    const rules=validateProfile(JSON.parse(text));
+    if (current!==profileRevision) return;
+    templateSelect.selectedIndex=0;
+    templateSelect.onchange();
+    fillRules(rules);
+    el('hotelOptions').open=true;
+    el('ruleNotice').textContent=tr('Правила загружены в черновик. Проверьте поля и нажмите «Применить».');
+  } catch {
+    if (current===profileRevision) el('ruleNotice').textContent=tr('Не удалось загрузить правила. Нужен JSON версии 1 до 32 КБ в UTF-8.');
+  }
+};
 function applyRules(rules) {
+  profileRevision++;
   activeRules=rules;
   const status=el('rulesActive');
   status.hidden=!rules;
   status.replaceChildren();
   if (rules) {
-    const summary=[rules.min && tr('Ночей от ')+rules.min,rules.rate && tr('Тариф ')+rules.rate,
+    const summary=[rules.hotel,rules.pairs && tr('Пар ID — ')+rules.pairs.length,rules.min && tr('Ночей от ')+rules.min,rules.rate && tr('Тариф ')+rules.rate,
       rules.promo && tr('Промокод'),rules.source && 'utm_source',rules.campaign && 'utm_campaign'].filter(Boolean);
     add(status,'strong',summary.join(' · '));
     add(status,'button',tr('Отключить')).onclick=()=>applyRules(null);
@@ -103,6 +136,7 @@ function applyRules(rules) {
   renderPair();
   renderDraft();
   if (results.length || el('runBatch').disabled) runBatch();
+  refreshRegistry();
 }
 el('rulesForm').onsubmit=event=>{
   event.preventDefault();

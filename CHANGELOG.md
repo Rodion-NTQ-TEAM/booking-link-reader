@@ -1,3 +1,18 @@
+## Booking Link Reader 1.2.0
+
+[Сравнить две таблицы](https://rodion-ntq-team.github.io/booking-link-reader/#registry) · [Инструкция](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/blob/v1.2.0/README.md)
+
+- Режим «Две таблицы» сверяет до 10 000 записей с каждой стороны по ID. Изменения условий, потерянные промокоды, новые строки, пропуски и конфликты дублей видны отдельно.
+- Поиск и фильтры уточняют выборку для CSV и Excel. В отчёте остаются номера строк, поля и диагностика без исходных адресов, ID и значений.
+- Потерянные поля можно вернуть в отдельной копии. Программа повторно проверяет каждое исправление. **Копия содержит всю новую таблицу с полными ссылками и промокодами.**
+- Профиль отеля проверяет сайт, путь и разрешённые пары категории и тарифа. Условия переносятся через JSON с проверкой формата и предварительным просмотром.
+
+Распакуйте **booking-link-reader-offline-1.2.0.zip** и откройте index.html. Для Chromium выберите папку из **booking-link-reader-extension-1.2.0.zip** в режиме разработчика на chrome://extensions. Контрольные суммы обоих файлов находятся в SHA256SUMS.txt.
+
+### English
+
+[Compare two tables](https://rodion-ntq-team.github.io/booking-link-reader/?lang=en#registry) by unique text ID. Find changed offers, missing promo codes and duplicate IDs, then download an anonymous CSV or Excel report. Preview and recheck repairs before downloading a private Excel copy containing the complete new table and full URLs. Transfer hotel checks via a validated JSON draft.
+
 ## Booking Link Reader 1.1.0
 
 [Попробовать список](https://rodion-ntq-team.github.io/booking-link-reader/#batch) · [Инструкция](https://github.com/Rodion-NTQ-TEAM/booking-link-reader/blob/v1.1.0/README.md)

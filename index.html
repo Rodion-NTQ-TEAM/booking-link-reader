@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Booking Link Reader · Проверка ссылки</title>
-<link rel="stylesheet" href="style.css?v=110">
+<link rel="stylesheet" href="style.css?v=120">
 </head>
 <body>
 <main>
@@ -16,6 +16,7 @@
 <button id="singleMode" aria-pressed="true">Одна ссылка</button>
 <button id="compareMode" aria-pressed="false">Сравнить две ссылки</button>
 <button id="batchMode" aria-pressed="false">Список</button>
+<button id="registryMode" aria-pressed="false">Две таблицы</button>
 <button id="builderMode" aria-pressed="false">Конструктор</button>
 </div>
 <button id="rulesToggle" aria-expanded="false" aria-controls="rulesForm">Правила кампании</button>
@@ -33,6 +34,14 @@
 <label><input id="needSource" type="checkbox"> utm_source</label>
 <label><input id="needCampaign" type="checkbox"> utm_campaign</label>
 </div>
+<details id="hotelOptions"><summary>Профиль отеля и перенос правил</summary>
+<label>Сайт и путь отеля<input id="ruleHotel" type="text" maxlength="1024" placeholder="https://hotel.example/booking/" spellcheck="false"></label>
+<label>Разрешённые пары ID категории и тарифа<textarea id="rulePairs" rows="2" placeholder="120/42, 120/81, 125/42" spellcheck="false"></textarea></label>
+<p class="hint">Пары необязательны. Для другого сайта или пути появится предупреждение. Файл содержит только условия проверки и адрес отеля.</p>
+<div class="bar"><button type="button" id="saveProfile">Скачать правила JSON</button>
+<input hidden type="file" id="profileFile" accept=".json">
+<button type="button" id="loadProfile">Загрузить правила</button></div>
+</details>
 <div class="bar"><button class="primary">Применить</button><button type="button" id="disableRules">Отключить</button></div>
 <div class="bar saveRule">
 <label>Название шаблона<input id="ruleName" type="text" maxlength="50"></label>
@@ -153,6 +162,52 @@
 <div class="bar" id="pager"><button id="prevBatch">Назад</button><button id="nextBatch">Далее</button></div>
 </section>
 </div>
+<div id="registry" hidden>
+<h1>Сравнение таблиц по ID</h1>
+<p id="registryDemo" hidden>Открыт пример. Нажмите «Показать ввод», чтобы заменить обе таблицы.</p>
+<p class="hint">Загрузите два файла или вставьте данные из Excel. Порядок строк не важен. В каждой таблице нужны ID и ссылка.</p>
+<form id="registryForm" autocomplete="off">
+<div id="registryInputs"></div>
+<div class="bar">
+<button id="runRegistry" class="primary">Сравнить таблицы</button>
+<button type="button" id="sampleRegistry">Пример</button>
+<button type="button" id="clearRegistry">Очистить</button>
+<button type="button" id="toggleRegistry" aria-expanded="true" aria-controls="registryInputs" hidden>Скрыть ввод</button>
+</div>
+<p class="hint">CSV или TSV в UTF-8 · До 10 000 строк и 5 МБ в каждом файле · Только на этом устройстве</p>
+</form>
+<p id="registryNotice" role="status"></p>
+<section id="registryReport" aria-label="Сравнение таблиц по ID" tabindex="-1" hidden>
+<div id="registryTotals" role="group" aria-label="Фильтр по результату"></div>
+<div id="registryFilters">
+<label>Что проверить<select id="registryReason"></select></label>
+<label>Поиск по ID<input id="registrySearch" type="search" autocomplete="off" spellcheck="false"></label>
+<label><input id="showIds" type="checkbox"> Показать ID</label>
+</div>
+<div class="result-head">
+<div><h2 id="registryCount"></h2><span class="hint">Отчёт по выборке без ID, адресов и значений</span></div>
+<div class="bar"><button id="registryCsv">Скачать CSV</button><button id="registryExcel">Скачать Excel</button></div>
+</div>
+<details id="repairPanel" hidden>
+<summary>Восстановить поля в копии</summary>
+<p>Выберите поля для текущей выборки. Программа повторно проверит каждую изменённую ссылку. Строки с конфликтами останутся без изменений.</p>
+<p class="hint">В копию попадут только исправления без замечаний. Номера строк относятся к новой таблице.</p>
+<div id="repairChoices" class="bar"></div>
+<button id="previewRepair" disabled>Проверить копию</button>
+<p id="repairNotice" role="status"></p>
+<div id="repairPreview" hidden>
+<div id="repairLines"></div>
+<div class="bar" id="repairPager"><button id="prevRepair">Назад</button><span id="repairRange"></span><button id="nextRepair">Далее</button></div>
+<label><input type="checkbox" id="acceptCopy"> Копия содержит всю новую таблицу, включая ID, полные ссылки и промокоды.</label>
+<button id="saveCopy" disabled>Скачать копию Excel</button>
+</div>
+</details>
+<div class="bar"><span id="registryExport" role="status"></span><button id="cancelRegistryExport" hidden>Отменить выгрузку</button></div>
+<p id="registryRange" role="status"></p>
+<div id="registryRows"></div>
+<div class="bar" id="registryPager"><button id="prevRegistry">Назад</button><button id="nextRegistry">Далее</button></div>
+</section>
+</div>
 <div id="builder" hidden>
 <h1>Конструктор ссылок</h1>
 <div class="bar" id="presets">
@@ -217,11 +272,12 @@
 <footer>Разбор выполняется в браузере. Цены, доступность и применение промокода проверяйте в модуле отеля.
 <a href="https://www.travelline.ru/support/knowledge-base/kak-sozdat-ssylku-na-tarif-s-raznymi-parametrami/" rel="noreferrer">Справка TravelLine</a> ·
 <a href="https://github.com/Rodion-NTQ-TEAM/booking-link-reader/releases/latest" rel="noreferrer">Расширение и офлайн-версия</a></footer>
-</main><script src="locale.js?v=110"></script>
-<script src="reader.js?v=110"></script><script src="ui.js?v=110"></script><script src="compare.js?v=110"></script>
-<script src="batch.js?v=110"></script><script src="vendor/fflate-0.8.4.js"></script>
-<script src="reports.js?v=110"></script><script src="workbook.js?v=110"></script>
-<script src="export-ui.js?v=110"></script><script src="batch-ui.js?v=110"></script>
-<script src="builder.js?v=110"></script><script src="builder-ui.js?v=110"></script>
-<script src="campaign.js?v=110"></script>
+</main><script src="locale.js?v=120"></script>
+<script src="reader.js?v=120"></script><script src="ui.js?v=120"></script><script src="compare.js?v=120"></script>
+<script src="batch.js?v=120"></script><script src="vendor/fflate-0.8.4.js"></script>
+<script src="reports.js?v=120"></script><script src="workbook.js?v=120"></script>
+<script src="export-ui.js?v=120"></script><script src="batch-ui.js?v=120"></script>
+<script src="builder.js?v=120"></script><script src="builder-ui.js?v=120"></script>
+<script src="profile.js?v=120"></script><script src="campaign.js?v=120"></script>
+<script src="registry.js?v=120"></script><script src="registry-ui.js?v=120"></script>
 </body></html>

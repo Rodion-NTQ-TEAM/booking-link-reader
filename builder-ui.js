@@ -20,7 +20,7 @@ function draftProblem({code,summary,keys,level}) {
   const text=add(note,'span',summary);
   text.id='draft-'+code;
   const fields=[...new Set(keys.map(editKey).filter(Boolean).map(draftField))].filter(field=>!field.disabled);
-  if (!fields.length && level==='error') fields.push(endpoint);
+  if (!fields.length && (level==='error' || code==='RULE_HOTEL')) fields.push(endpoint);
   let description=text.id;
   if (code==='AGE_COUNT') {
     const hint=el('ageIssue');

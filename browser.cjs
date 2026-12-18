@@ -516,8 +516,14 @@ async function accessibility(page) {
  await page.selectOption('#template','1');
  await page.click('#rulesForm .primary');
  assert.match(await page.innerText('#draftStatus'),/Promo code required/);
- for (const id of ['builder','single','compare','batch']) {
+ for (const id of ['builder','single','compare','registry','batch']) {
    await page.click('#'+id+'Mode');
+   if(id==='registry') {
+     await page.click('#sampleRegistry');
+     await page.waitForSelector('#registryReport');
+     assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(registryReport(registryItems))),/[а-яё]/i);
+     await page.click('#toggleRegistry');
+   }
    if(id==='compare') await page.click('#lost');
    if(id==='batch') {
      await page.click('#sampleBatch');
@@ -535,6 +541,7 @@ async function accessibility(page) {
  await accessibility(page);
  await page.click('#language');
  await page.waitForSelector('html[lang=ru] #builder:visible');
+ await require('./tests/registry-browser.cjs')(page,accessibility,width);
  if (width===1280) {
    await checkProtection(page);
    if (engine==='chromium') await checkTemplateTabs(page);

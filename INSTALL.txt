@@ -1,4 +1,4 @@
-Booking Link Reader 1.1.0
+Booking Link Reader 1.2.0
 https://github.com/Rodion-NTQ-TEAM/booking-link-reader
 
 Распакуйте архив полностью.
@@ -13,6 +13,8 @@ https://github.com/Rodion-NTQ-TEAM/booking-link-reader
 4. Для проверки обычных ссылок на странице нажмите «Проверить ссылки на странице».
 
 Проверка выполняется на устройстве. Полный адрес может содержать промокод.
+«Две таблицы» принимает CSV, TSV и диапазоны из Excel. Для передачи в поддержку скачайте отчёт.
+Исправленная копия Excel содержит всю новую таблицу с полными адресами и промокодами.
 Подтвердите цену, наличие мест и скидку в модуле отеля.
 
 English
@@ -28,4 +30,6 @@ Chromium extension
 4. Select Check links on page to inspect standard links on the page.
 
 Checks run locally. A full URL can include a promo code.
+Two tables accepts CSV, TSV and pasted Excel ranges. Share the anonymous report with support.
+The private Excel copy includes the entire new table with full URLs and promo codes.
 Confirm prices, availability and discounts in the hotel’s booking engine.

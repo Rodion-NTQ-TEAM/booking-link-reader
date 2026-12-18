@@ -101,6 +101,7 @@ async function exercise(browser,offline) {
   try {
     await exercise(browser,true);
     await exercise(browser,false);
+    await require('./tests/registry-export.cjs')(browser,out);
     console.log('Offline and site worker exports, privacy, cancellation and late responses passed.');
   } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

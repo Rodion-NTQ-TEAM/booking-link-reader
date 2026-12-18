@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - run: node --test --experimental-test-coverage test.js checks.test.js batch.test.js reports.test.js builder.test.js
+      - run: node --test --experimental-test-coverage test.js checks.test.js batch.test.js reports.test.js builder.test.js registry.test.js
       - run: npx playwright-core install --with-deps chromium
       - run: npm run build
       - run: npm run browser -- dist/offline/index.html

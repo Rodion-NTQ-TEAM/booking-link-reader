@@ -48,9 +48,18 @@ function checkSeparator(key,value,raw) {
 }
 
 const MAX_LINK_LENGTH = 65536;
-function campaignIssues(rows,rules) {
+function campaignIssues(rows,rules,address) {
   if (!rules) return [];
   const issues=[];
+  if (rules.hotel && rules.hotel!==address)
+    return [{code:'RULE_HOTEL',keys:[],message:tr('Сайт или путь не совпадает с профилем отеля. Проверьте выбор шаблона.')}];
+  if (rules.pairs?.length) {
+    const ids=keys=>rows.filter(r=>keys.includes(r.key)).map(r=>r.value);
+    const keys=['be-room','room-type','be-offer','special-offer'];
+    const rooms=ids(keys.slice(0,2)), rates=ids(keys.slice(2));
+    if (rooms.length!==1 || rates.length!==1 || !rules.pairs.includes(rooms[0]+'/'+rates[0]))
+      issues.push({code:'RULE_PAIR',keys,message:tr('Укажите одну разрешённую пару категории и тарифа для отеля.')});
+  }
   function requireField(code,keys,valid,message) {
     const matches=rows.filter(row=>keys.includes(row.key));
     if (!matches.length || !matches.every(row=>valid(row.value))) issues.push({code,keys,message});
@@ -181,7 +190,7 @@ function readLink(input, today = localDate(), rules=null) {
     if (Number.isFinite(end.getTime()) && end.getUTCFullYear() <= 9999) departure = end.toISOString().slice(0,10);
     else issue(errors, 'DEPARTURE_RANGE', ['date','nights'], tr('Проверьте длительность поездки. Дата выезда за пределами календаря.'));
   }
-  const violations=campaignIssues(rows,rules);
+  const violations=campaignIssues(rows,rules,url.origin+url.pathname);
   for (const {code,keys,message} of violations) issue(warnings,code,keys,message);
   for (const row of rows) row.severity = severity.get(row.key);
   const hasBooking = rows.some(r=>!r.unknown && !r.key.startsWith('utm_'));
@@ -301,7 +310,7 @@ function compareLinks(before, after) {
     ...Array.from(lines,([line,n])=>n===1 ? line : line+' × '+n),
     tr('Исходная — ')+before.verdict, ...before.notes,
     tr('Новая — ')+after.verdict, ...after.notes, before.hint].join('\n');
-  return {changes,title,brief,priority};
+  return {changes,title,brief,priority,lost};
 }
 
 function recoverable(before, after) {

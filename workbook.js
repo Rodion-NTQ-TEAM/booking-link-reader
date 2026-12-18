@@ -36,20 +36,20 @@ function workbook(report,tooLong=tr('В Excel не помещается длин
     <xf xfId="0" fontId="1" fillId="2" borderId="0" numFmtId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf></cellXfs>
     <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
   report.forEach(({head,rows,widths},i)=>{
-    const col=j=>String.fromCharCode(65+j);
+    const col=j=>(j>=26 ? col(Math.floor(j/26)-1) : '')+String.fromCharCode(65+j%26);
     const cols=widths.map((w,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+w+'" customWidth="1"/>').join('');
-    const data=[head,...rows].map((row,r)=>{
+    const data=(head ? [head,...rows] : rows).map((row,r)=>{
       const cells=row.map((v,j)=>{
         const ref=col(j)+(r+1);
         return typeof v==='number' ? '<c r="'+ref+'"><v>'+v+'</v></c>' :
-          '<c r="'+ref+'" s="'+(r?0:1)+'" t="inlineStr"><is><t xml:space="preserve">'+xmlText(v)+'</t></is></c>';
+          '<c r="'+ref+'" s="'+(r || !head?0:1)+'" t="inlineStr"><is><t xml:space="preserve">'+xmlText(v)+'</t></is></c>';
       }).join('');
-      return '<row r="'+(r+1)+'"'+(r?'':' ht="24" customHeight="1"')+'>'+cells+'</row>';
+      return '<row r="'+(r+1)+'"'+(r || !head?'':' ht="24" customHeight="1"')+'>'+cells+'</row>';
     }).join('');
     put('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+main+'">'+
-      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'+
+      (head?'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>':'')+
       '<cols>'+cols+'</cols><sheetData>'+data+'</sheetData>'+
-      (rows.length?'<autoFilter ref="A1:'+col(head.length-1)+(rows.length+1)+'"/>':'')+'</worksheet>');
+      (head && rows.length?'<autoFilter ref="A1:'+col(head.length-1)+(rows.length+1)+'"/>':'')+'</worksheet>');
   });
   return pack.zipSync(files,{level:1,mtime:new Date(2026,0,1)});
 }

@@ -108,19 +108,23 @@ el('hasHeader').onchange=()=>{
   if (table) {columns();el('column').value=selected;}
 };
 el('pickFile').onclick=()=>el('csv').click();
+async function readUtf8(file) {
+  if (file.size>fileLimit) throw Error(tr('Файл больше 5 МБ. Разделите его на части.'));
+  const buffer=await file.arrayBuffer();
+  let text;
+  try { text=new TextDecoder('utf-8',{fatal:true}).decode(buffer); }
+  catch { throw Error(tr('Сохраните файл в кодировке UTF-8.')); }
+  if (text.includes('\0')) throw Error(tr('Выберите текстовый CSV, TSV или TXT в UTF-8.'));
+  return text;
+}
 el('csv').onchange=async()=>{
   const file=el('csv').files[0];
   if (!file) return;
   resetList();
   const id=revision;
   try {
-    if (file.size>fileLimit) throw Error(tr('Файл больше 5 МБ. Разделите его на части.'));
-    const buffer=await file.arrayBuffer();
+    const text=await readUtf8(file);
     if (id!==revision) return;
-    let text;
-    try { text=new TextDecoder('utf-8',{fatal:true}).decode(buffer); }
-    catch { throw Error(tr('Сохраните файл в кодировке UTF-8.')); }
-    if (text.includes('\0')) throw Error(tr('Выберите текстовый CSV, TSV или TXT в UTF-8.'));
     uploaded={text,plain:/\.txt$/i.test(file.name)};
     if (/\.tsv$/i.test(file.name)) el('delimiter').value='tab';
     hideBatchInput(true);
